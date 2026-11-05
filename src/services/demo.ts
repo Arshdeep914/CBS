@@ -1,5 +1,5 @@
 /**
- * Offline implementation of ShopService, built on the CBS demo catalogue.
+ * Offline implementation of ShopService, built on the demo catalogue.
  * With EXPO_PUBLIC_USE_DEMO_PRODUCTS=true its catalogue, cart, wishlist and
  * orders are used (nothing product-related leaves the device). Its auth and
  * addresses are only used when no API URL is configured at all, in which case
@@ -125,16 +125,16 @@ function demoOrder(id: string, days: number, statusCode: number, status: string,
 }
 
 let orders: Order[] = [
-  demoOrder('CBS-10418', 1, 5, 'Shipped', [
+  demoOrder('TBW-10418', 1, 5, 'Shipped', [
     ['cbs-triply-cooker-5l', 1],
     ['kit-nonstick-kadai-24', 1],
   ]),
-  demoOrder('CBS-10391', 6, 6, 'Delivered', [
+  demoOrder('TBW-10391', 6, 6, 'Delivered', [
     ['cq-coffee-mugs-6', 1],
     ['an-insulated-bottle-750', 2],
   ]),
-  demoOrder('CBS-10322', 19, 6, 'Delivered', [['vm-mixer-750', 1]]),
-  demoOrder('CBS-10287', 33, 7, 'Cancelled', [['vm-air-fryer-4-2', 1]]),
+  demoOrder('TBW-10322', 19, 6, 'Delivered', [['vm-mixer-750', 1]]),
+  demoOrder('TBW-10287', 33, 7, 'Cancelled', [['vm-air-fryer-4-2', 1]]),
 ];
 
 /* ------------------------------------------------------------------ */
@@ -347,7 +347,7 @@ export const demoShop: ShopService = {
   orders: {
     async start({ mode, lines }) {
       await wait(900);
-      const orderNo = `CBS-${10500 + orders.length}`;
+      const orderNo = `TBW-${10500 + orders.length}`;
       if (mode === 'online') {
         // there's no gateway in demo mode, so online orders are confirmed directly
       }

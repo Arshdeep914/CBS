@@ -6,22 +6,28 @@ import { Radius } from '@/constants/theme';
 import { useAppConfig } from '@/store/app-config';
 
 const LOCAL_LOGO = require('@/assets/images/logo.png');
-const LOCAL_ASPECT_RATIO = 426 / 394;
+const LOCAL_ASPECT_RATIO = 1492 / 757;
+/** The pot-and-utensils emblem, for spots too small for the wordmark. */
+const LOCAL_MARK = require('@/assets/images/logo-mark.png');
+const MARK_ASPECT_RATIO = 783 / 378;
 
 type BrandLogoProps = {
   /** Width of the logo card in points. */
   size?: number;
+  /** `full` = the TheBartanwala.com wordmark (remote-configurable); `mark` = just the emblem. */
+  variant?: 'full' | 'mark';
 };
 
 /**
  * The brand logo on a white card. It comes from the backend's configuration
- * when there is one, otherwise the built-in CBS logo — which is also used if
- * the remote image fails to load. The card stays white in dark mode because
- * the logo artwork has black lettering around its edges.
+ * when there is one, otherwise the built-in TheBartanwala.com logo — which is
+ * also used if the remote image fails to load. The card stays white in dark
+ * mode because the artwork has black lettering. The `mark` variant always uses
+ * the built-in emblem.
  */
-export function BrandLogo({ size = 140 }: BrandLogoProps) {
+export function BrandLogo({ size = 140, variant = 'full' }: BrandLogoProps) {
   const { config } = useAppConfig();
-  const remote = config.logo;
+  const remote = variant === 'full' ? config.logo : null;
   const [failedUri, setFailedUri] = useState<string | null>(null);
   // learned from the image itself when the configuration doesn't say
   const [measured, setMeasured] = useState<{ uri: string; ratio: number } | null>(null);
@@ -29,18 +35,20 @@ export function BrandLogo({ size = 140 }: BrandLogoProps) {
   const useRemote = !!remote && failedUri !== remote.uri;
   const aspectRatio = useRemote
     ? (remote.aspectRatio ?? (measured?.uri === remote.uri ? measured.ratio : LOCAL_ASPECT_RATIO))
-    : LOCAL_ASPECT_RATIO;
-  const padding = Math.round(size * 0.08);
+    : variant === 'mark'
+      ? MARK_ASPECT_RATIO
+      : LOCAL_ASPECT_RATIO;
+  const padding = Math.round(size * (variant === 'mark' ? 0.1 : 0.06));
 
   return (
     <View style={[styles.card, { width: size, padding, borderRadius: size > 80 ? Radius.xl : Radius.sm }]}>
       <Image
-        source={useRemote ? { uri: remote.uri } : LOCAL_LOGO}
+        source={useRemote ? { uri: remote.uri } : variant === 'mark' ? LOCAL_MARK : LOCAL_LOGO}
         style={{ width: '100%', aspectRatio }}
         contentFit="contain"
         cachePolicy="memory-disk"
         transition={0}
-        accessibilityLabel="Logo"
+        accessibilityLabel="TheBartanwala.com logo"
         onLoad={(event) => {
           const { width, height } = event.source;
           if (useRemote && !remote.aspectRatio && width > 0 && height > 0) {

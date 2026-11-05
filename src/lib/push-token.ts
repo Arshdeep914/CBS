@@ -80,7 +80,6 @@ async function syncWithBackend(token: string) {
       osVersion: Device.osVersion ?? String(Platform.Version),
       appVersion: Constants.expoConfig?.version ?? '1.0.0',
     });
-    console.log('[push] device validated and registered with the backend');
     return true;
   } catch (err) {
     // the token still works for direct tests; registration retries on next launch

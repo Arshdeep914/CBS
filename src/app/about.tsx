@@ -13,7 +13,6 @@ import { useTheme } from '@/hooks/use-theme';
 
 export default function AboutScreen() {
   const theme = useTheme();
-  const years = new Date().getFullYear() - COMPANY.since;
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
@@ -21,26 +20,25 @@ export default function AboutScreen() {
       <ScrollView>
         <PageBody>
           <View style={[styles.hero, { backgroundColor: theme.primary }]}>
-            <BrandLogo size={120} />
+            <BrandLogo size={230} />
             <AppText variant="title" color="#FFFFFF" style={styles.center}>
               {COMPANY.tagline}
             </AppText>
             <AppText color="rgba(255,255,255,0.85)" style={styles.center}>
-              Since {COMPANY.since} · {COMPANY.certification} certified
+              Everything for the Indian kitchen, delivered to your door
             </AppText>
           </View>
 
           <View style={styles.stats}>
-            <Stat value={`${years}+`} label="years in kitchens" />
-            <Stat value={COMPANY.certification.split(':')[0]} label="certified quality" />
+            <Stat value={`${COMPANY.range.length}`} label="material ranges" />
+            <Stat value="100%" label="genuine products" />
             <Stat value={COMPANY.dispatchTime} label="dispatch time" />
           </View>
 
           <Section title="Our story" icon={Icons.store}>
             <Para>
-              {COMPANY.name} has been designing products for Indian kitchens since {COMPANY.since}. What started as a
-              commitment to well-made, long-lasting kitchenware has grown into a range trusted by homes across the
-              country.
+              {COMPANY.name} is your one-stop shop for the kitchen — {COMPANY.range.join(', ').toLowerCase()}.
+              Everything you need to cook, serve and store, chosen for quality and priced fairly.
             </Para>
             <Para>
               With this app you can shop the full range directly from us — with genuine products, secure payments and
@@ -51,8 +49,8 @@ export default function AboutScreen() {
           <Section title="What we stand for" icon={Icons.verified}>
             <Bullets
               items={[
-                `Quality you can rely on — our processes are ${COMPANY.certification} certified.`,
-                'Thoughtful design for the way Indian kitchens cook every day.',
+                'Genuine, quality-checked products from trusted makers.',
+                'A range built around the way Indian kitchens cook every day.',
                 'Honest prices, inclusive of GST, with no surprises at checkout.',
                 'Help when you need it, and easy returns on damaged items.',
               ]}

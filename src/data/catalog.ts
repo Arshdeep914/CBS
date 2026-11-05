@@ -155,11 +155,11 @@ export const categories: Category[] = [
 
 export const brands: Brand[] = [
   {
-    id: 'cbs-signature',
-    name: 'CBS Signature',
+    id: 'bartanwala-select',
+    name: 'Bartanwala Select',
     tagline: 'Our in-house range, designed for Indian kitchens',
-    color: '#D9161C',
-    monogram: 'CBS',
+    color: '#E3121A',
+    monogram: 'BW',
     since: 1976,
     origin: 'New Delhi, India',
     cover: 'hangingPots',

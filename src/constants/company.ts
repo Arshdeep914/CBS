@@ -3,16 +3,16 @@
  * Terms & privacy, About). Everything a customer reads as a promise lives here,
  * so it can be checked and changed in one place.
  *
- * TO CONFIRM WITH CBS before release: the contact details (empty ones are simply
+ * TO CONFIRM WITH THE BUSINESS before release: the contact details (empty ones are simply
  * not shown), the legal name and address, and the policy numbers below — they
  * are drafts, chosen to match what the product page already promises
  * ("Dispatched in 24–48 hrs", "Easy returns on damaged items").
  */
 export const COMPANY = {
-  name: 'CBS Kitchenware',
-  tagline: 'Designer for your kitchen',
-  since: 1976,
-  certification: 'ISO 9001:2015',
+  name: 'TheBartanwala.com',
+  tagline: 'Your Kitchen, Our Priority',
+  /** What we sell — shown on About; matches the categories on the logo. */
+  range: ['Stainless steel', 'Brass', 'Copper', 'Plastic', 'Glassware', 'Kitchen essentials'],
 
   /** Registered business name for the legal pages; falls back to `name`. */
   legalName: '',

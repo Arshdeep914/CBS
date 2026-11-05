@@ -142,10 +142,10 @@ export default function HomeScreen() {
         return (
           <View style={styles.footer}>
             <AppText variant="display" color="textMuted" style={styles.footerTitle}>
-              Designer for{'\n'}your kitchen.
+              Your kitchen,{'\n'}our priority.
             </AppText>
             <AppText variant="caption" color="textMuted">
-              CBS Kitchenware · Since 1976 · ISO 9001:2015
+              TheBartanwala.com · Steel · Brass · Copper · Glassware
             </AppText>
           </View>
         );
@@ -201,7 +201,7 @@ function HomeHeader({ cartCount, wishlistCount, updating }: { cartCount: number;
 
   return (
     <View style={styles.header}>
-      <BrandLogo size={44} />
+      <BrandLogo size={64} variant="mark" />
       <View style={styles.flex}>
         <AppText variant="caption" color="textSecondary">
           {greeting()}
@@ -209,7 +209,7 @@ function HomeHeader({ cartCount, wishlistCount, updating }: { cartCount: number;
         </AppText>
         <View style={styles.titleRow}>
           <AppText variant="subheading" numberOfLines={1} style={styles.shrink}>
-            CBS Kitchenware
+            TheBartanwala.com
           </AppText>
           {updating && <UpdatingHint />}
         </View>

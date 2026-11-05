@@ -1,7 +1,7 @@
 import '@/global.css';
 
 /**
- * CBS brand palette. `primary` is sampled from the CBS logo red.
+ * TheBartanwala.com brand palette. `primary` is sampled from the logo red (#EC1012).
  * Every screen reads colors through `useTheme()` so light and dark mode stay in sync.
  */
 export const Colors = {
@@ -13,8 +13,8 @@ export const Colors = {
     text: '#1B1A19',
     textSecondary: '#6B655E',
     textMuted: '#9A938B',
-    primary: '#D9161C',
-    primaryPressed: '#B51116',
+    primary: '#E3121A',
+    primaryPressed: '#B80E14',
     primarySoft: '#FCE9E9',
     onPrimary: '#FFFFFF',
     danger: '#C0262D',

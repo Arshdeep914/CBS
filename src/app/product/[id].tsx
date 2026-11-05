@@ -138,7 +138,7 @@ function ProductView({ product, width }: { product: ProductDetail; width: number
               <RoundButton
                 icon={Icons.share}
                 label="Share"
-                onPress={() => Share.share({ message: `${product.name} — ${formatINR(variant.price)} at CBS Kitchenware` })}
+                onPress={() => Share.share({ message: `${product.name} — ${formatINR(variant.price)} at TheBartanwala.com` })}
               />
               <RoundButton icon={Icons.cart} label="Cart" onPress={() => router.push('/cart')} />
             </View>

@@ -79,15 +79,15 @@ export default function AccountScreen() {
           <MenuRow icon={Icons.help} label="Help & FAQs" detail="Orders, payments, delivery" onPress={() => router.push('/help')} />
           <MenuRow icon={Icons.refresh} label="Returns & refunds" detail="Damaged or wrong item? We'll fix it" onPress={() => router.push('/returns')} />
           <MenuRow icon={Icons.document} label="Terms & privacy" onPress={() => router.push('/legal')} />
-          <MenuRow icon={Icons.info} label="About CBS Kitchenware" detail="Designer for your kitchen, since 1976" onPress={() => router.push('/about')} />
+          <MenuRow icon={Icons.info} label="About TheBartanwala.com" detail="Your kitchen, our priority" onPress={() => router.push('/about')} />
         </MenuSection>
 
         <Button title="Sign out" icon={Icons.logout} variant="secondary" onPress={confirmSignOut} />
 
         <View style={styles.footer}>
-          <BrandLogo size={56} />
+          <BrandLogo size={150} />
           <AppText variant="caption" color="textMuted">
-            CBS Kitchenware v{Constants.expoConfig?.version ?? '1.0.0'}
+            TheBartanwala.com v{Constants.expoConfig?.version ?? '1.0.0'}
           </AppText>
           <AppText variant="micro" color="textMuted">
             {Env.offline

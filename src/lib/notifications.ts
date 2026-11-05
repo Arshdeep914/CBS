@@ -121,7 +121,7 @@ export type LocalNotification = {
 export async function scheduleLocalNotification({ title, body, target, channel }: LocalNotification, seconds = 5) {
   if (!notificationsSupported) throw new Error('Notifications aren’t available on web.');
   if ((await requestPermission()) !== 'granted') {
-    throw new Error('Notifications are turned off for CBS Kitchenware. Allow them in your phone’s settings.');
+    throw new Error('Notifications are turned off for TheBartanwala.com. Allow them in your phone’s settings.');
   }
   return Notifications.scheduleNotificationAsync({
     content: {

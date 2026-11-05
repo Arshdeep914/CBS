@@ -25,7 +25,7 @@ export default function OrderPlacedScreen() {
           Order placed!
         </AppText>
         <AppText color="textSecondary" style={styles.center}>
-          Thank you for shopping with CBS Kitchenware. We’ll keep you posted as your order moves along.
+          Thank you for shopping with TheBartanwala.com. We’ll keep you posted as your order moves along.
         </AppText>
         {!!orderNo && (
           <View style={[styles.number, { backgroundColor: theme.surface, borderColor: theme.border }]}>

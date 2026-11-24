@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "TheBartanwala",
+    "name": "Bartanwala",
     "slug": "cbs-kitchenware",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "cbskitchenware",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.cbskitchenware.trade",
       "buildNumber": "1",

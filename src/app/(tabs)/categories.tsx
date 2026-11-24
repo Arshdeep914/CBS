@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
 import { CategoryTile, TILE_TINTS } from '@/components/home/category-tile';
@@ -11,17 +11,18 @@ import { HeaderButton, ScreenHeader } from '@/components/ui/screen-header';
 import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
+import { useLayout } from '@/lib/layout';
 import { plural } from '@/lib/format';
 import { shop } from '@/services';
 import { useCartCount } from '@/store/cart';
 
 export default function CategoriesScreen() {
   const theme = useTheme();
-  const { width } = useWindowDimensions();
+  const { contentWidth } = useLayout();
   const itemCount = useCartCount();
   const categories = useAsync((_, options) => shop.catalog.categories(options), [], { refetchOnFocus: true });
-  const columns = width > 600 ? 5 : 3;
-  const tileWidth = (Math.min(width, 900) - Spacing.three * 2) / columns;
+  const columns = contentWidth >= 1100 ? 8 : contentWidth > 600 ? 5 : 3;
+  const tileWidth = (contentWidth - Spacing.three * 2) / columns;
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
@@ -42,7 +43,7 @@ export default function CategoriesScreen() {
             colors={[theme.primary]}
           />
         }
-        contentContainerStyle={[styles.content, { paddingBottom: itemCount > 0 ? CART_BAR_SPACE : Spacing.four }]}>
+        contentContainerStyle={[styles.content, { width: '100%', maxWidth: contentWidth, alignSelf: 'center',  paddingBottom: itemCount > 0 ? CART_BAR_SPACE : Spacing.four }]}>
         {categories.loading ? (
           <TileGridSkeleton tileWidth={tileWidth} count={12} />
         ) : categories.error ? (

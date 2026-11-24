@@ -7,6 +7,7 @@ import { toast } from '@/components/ui/toast';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { ProductSummary } from '@/services/types';
+import { requireSignIn } from '@/store/auth-gate';
 import { cartActions, useCartPending, useCartQuantity } from '@/store/cart';
 
 type AddButtonProps = {
@@ -47,7 +48,9 @@ export function AddButton({ product, size = 'md', max }: AddButtonProps) {
         accessibilityLabel={`Add ${product.name} to cart`}
         accessibilityState={{ busy: pending }}
         disabled={pending}
-        onPress={() => run(() => cartActions.add(product), "Couldn't add that to your cart.")}
+        onPress={() =>
+          requireSignIn('Sign in to add items to your cart', () => void run(() => cartActions.add(product), "Couldn't add that to your cart."))
+        }
         style={({ pressed }) => [
           styles.base,
           dims,

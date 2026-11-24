@@ -9,8 +9,9 @@ import { AppText } from '@/components/ui/text';
 import { MaxFormWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { HOME_HREF } from '@/lib/routes';
+import { withSignIn } from '@/components/auth/sign-in-required';
 
-export default function OrderPlacedScreen() {
+function OrderPlacedScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { orderNo } = useLocalSearchParams<{ orderNo?: string }>();
@@ -87,3 +88,5 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
 });
+
+export default withSignIn(OrderPlacedScreen, { title: 'Order placed', icon: Icons.orders, heading: 'Sign in', message: 'Sign in to see your order.' });

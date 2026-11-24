@@ -15,6 +15,7 @@ import { useTheme } from '@/hooks/use-theme';
 import type { AddressInput } from '@/services/types';
 import { addressActions, useAddresses } from '@/store/addresses';
 import { useSession } from '@/store/session';
+import { withSignIn } from '@/components/auth/sign-in-required';
 
 type Errors = Partial<Record<keyof AddressInput, string>>;
 
@@ -30,7 +31,7 @@ function validate(values: AddressInput): Errors {
   return errors;
 }
 
-export default function AddressFormScreen() {
+function AddressFormScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { user } = useSession();
@@ -155,3 +156,5 @@ const styles = StyleSheet.create({
     width: 140,
   },
 });
+
+export default withSignIn(AddressFormScreen, { title: 'Address', icon: Icons.location, heading: 'Your addresses', message: 'Sign in to manage your delivery addresses.' });

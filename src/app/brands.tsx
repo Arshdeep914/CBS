@@ -1,4 +1,4 @@
-import { RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { BrandCard } from '@/components/brand-card';
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
@@ -10,15 +10,16 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
+import { useLayout } from '@/lib/layout';
 import { plural } from '@/lib/format';
 import { shop } from '@/services';
 
 export default function BrandsScreen() {
   const theme = useTheme();
-  const { width } = useWindowDimensions();
+  const { contentWidth } = useLayout();
   const brands = useAsync((_, options) => shop.catalog.brands(options), [], { refetchOnFocus: true });
-  const available = Math.min(width, 900) - Spacing.three * 2;
-  const columns = available > 600 ? 4 : 2;
+  const available = contentWidth - Spacing.three * 2;
+  const columns = available >= 1100 ? 6 : available > 600 ? 4 : 2;
   const gap = Spacing.three - 4;
   const cardWidth = Math.floor((available - gap * (columns - 1)) / columns);
 
@@ -33,7 +34,7 @@ export default function BrandsScreen() {
         refreshControl={
           <RefreshControl refreshing={brands.refreshing} onRefresh={brands.refresh} tintColor={theme.primary} colors={[theme.primary]} />
         }
-        contentContainerStyle={[styles.content, { paddingBottom: CART_BAR_SPACE }]}>
+        contentContainerStyle={[styles.content, { width: '100%', maxWidth: contentWidth, alignSelf: 'center',  paddingBottom: CART_BAR_SPACE }]}>
         {brands.loading ? (
           <CardListSkeleton count={4} height={110} />
         ) : brands.error ? (

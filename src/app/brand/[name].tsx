@@ -17,6 +17,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { applyLocalFilters, EMPTY_FILTERS, serverFilterKey, serverFilters, type Filters } from '@/lib/filters';
 import { shop } from '@/services';
 import { useCartCount } from '@/store/cart';
+import { PageTitle } from '@/components/web/page-title';
 
 const BAND_HEIGHT = 150;
 
@@ -40,6 +41,7 @@ export default function BrandScreen() {
 
   const intro = (
     <View>
+      <PageTitle title={name} description={`Shop ${name} kitchenware online at TheBartanwala.`} />
       <View style={[styles.band, { backgroundColor: color }]}>
         <View style={[styles.circle, styles.circleLarge]} />
         <View style={[styles.circle, styles.circleSmall]} />

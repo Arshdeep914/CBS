@@ -5,6 +5,7 @@ import { Icon, Icons } from '@/components/ui/icon';
 import { toast } from '@/components/ui/toast';
 import { useTheme } from '@/hooks/use-theme';
 import type { ProductSummary } from '@/services/types';
+import { requireSignIn } from '@/store/auth-gate';
 import { wishlistActions, useWishlisted, useWishlistPending } from '@/store/wishlist';
 
 type WishlistButtonProps = {
@@ -35,7 +36,7 @@ export function WishlistButton({ product, size = 32 }: WishlistButtonProps) {
       accessibilityState={{ selected: saved, busy: pending }}
       disabled={pending}
       hitSlop={6}
-      onPress={toggle}
+      onPress={() => requireSignIn('Sign in to save products to your wishlist', () => void toggle())}
       style={({ pressed }) => [
         styles.base,
         { width: size, height: size, borderRadius: size / 2, backgroundColor: theme.surface, borderColor: theme.border },

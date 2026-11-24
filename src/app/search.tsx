@@ -20,6 +20,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
 import { useTheme } from '@/hooks/use-theme';
+import { useLayout } from '@/lib/layout';
 import { applyLocalFilters, EMPTY_FILTERS, type Filters } from '@/lib/filters';
 import { shop } from '@/services';
 import { useCartCount } from '@/store/cart';
@@ -37,7 +38,7 @@ export default function SearchScreen() {
   const params = useLocalSearchParams<{ section?: string; title?: string; q?: string }>();
   // "See all" from a home section lists that section instead of searching
   if (params.section) return <SectionList code={params.section} title={params.title ?? 'Products'} />;
-  return <SearchView initialQuery={params.q ?? ''} />;
+  return <SearchView key={params.q ?? ''} initialQuery={params.q ?? ''} />;
 }
 
 /* ------------------------------------------------------------------ */
@@ -80,6 +81,7 @@ function SearchView({ initialQuery }: { initialQuery: string }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const itemCount = useCartCount();
+  const { contentMax, isDesktop } = useLayout();
 
   const [query, setQuery] = useState(initialQuery);
   /** The term results are shown for; typing again switches back to suggestions. */
@@ -105,7 +107,7 @@ function SearchView({ initialQuery }: { initialQuery: string }) {
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + Spacing.two, borderBottomColor: theme.border }]}>
-        <View style={[styles.field, { backgroundColor: theme.surface, borderColor: theme.primary }]}>
+        <View style={[styles.field, { backgroundColor: theme.surface, borderColor: theme.primary }, isDesktop && styles.centred, { maxWidth: contentMax }]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Go back" hitSlop={10} onPress={() => router.back()}>
             <Icon name={Icons.back} color={theme.text} size={18} weight="semibold" />
           </Pressable>
@@ -152,7 +154,7 @@ function SearchView({ initialQuery }: { initialQuery: string }) {
           onSearch={() => run(query)}
         />
       ) : submitted ? (
-        <Results query={submitted} bottomPadding={itemCount > 0 ? CART_BAR_SPACE + Spacing.three : Spacing.five} />
+        <Results query={submitted} grid={isDesktop} bottomPadding={itemCount > 0 ? CART_BAR_SPACE + Spacing.three : Spacing.five} />
       ) : (
         <Discover
           recent={recent}
@@ -222,11 +224,40 @@ function Suggestions({
   );
 }
 
-function Results({ query, bottomPadding }: { query: string; bottomPadding: number }) {
+function Results({ query, bottomPadding, grid }: { query: string; bottomPadding: number; grid: boolean }) {
   const theme = useTheme();
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const list = useInfiniteList((page, signal) => shop.catalog.search(query, page, signal), query);
   const visible = applyLocalFilters([...list.items], filters);
+
+  // the desktop website shows results as a grid of cards
+  if (grid) {
+    return (
+      <PagedProductGrid
+        list={list}
+        products={visible}
+        loadedCount={list.items.length}
+        stickyHeader={
+          <View style={{ backgroundColor: theme.background }}>
+            <FilterBar filters={filters} onChange={setFilters} groups={[]} showPrice={false} sticky />
+            <View style={styles.resultsHeading}>
+              <AppText variant="subheading">Results for “{query}”</AppText>
+              {!list.loading && (
+                <AppText variant="caption" color="textMuted">
+                  {list.items.length}
+                  {list.hasMore ? '+' : ''} found
+                </AppText>
+              )}
+            </View>
+          </View>
+        }
+        onClearFilters={() => setFilters(EMPTY_FILTERS)}
+        emptyTitle="No matches"
+        emptyMessage="Check the spelling or try a broader word."
+        bottomPadding={bottomPadding}
+      />
+    );
+  }
 
   return (
     <FlatList
@@ -377,6 +408,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     // the field draws its own focus border; hide the browser outline on web
     outlineWidth: 0,
+  },
+  centred: {
+    width: '100%',
+    alignSelf: 'center',
   },
   clear: {
     width: 20,

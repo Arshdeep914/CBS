@@ -8,6 +8,7 @@ import { Icon, Icons } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
 import { MaxFormWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useLayout } from '@/lib/layout';
 import { formatINR, plural } from '@/lib/format';
 import { cartTotals, useCartState } from '@/store/cart';
 
@@ -24,8 +25,10 @@ export function CartBar({ aboveTabBar = false }: CartBarProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { lines } = useCartState();
+  // the desktop website shows the cart in its header instead
+  const { isDesktop } = useLayout();
 
-  if (lines.length === 0) return null;
+  if (lines.length === 0 || isDesktop) return null;
   const totals = cartTotals(lines);
 
   return (

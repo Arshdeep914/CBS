@@ -21,6 +21,7 @@ import {
 } from '@/lib/notifications';
 import { pushActions, usePushToken, type PushState } from '@/lib/push-token';
 import { latestCachedOrder } from '@/store/orders';
+import { withSignIn } from '@/components/auth/sign-in-required';
 
 const DELAY_SECONDS = 5;
 
@@ -71,7 +72,7 @@ function samples(): Sample[] {
   ];
 }
 
-export default function NotificationsScreen() {
+function NotificationsScreen() {
   const theme = useTheme();
   const push = usePushToken();
   const [permission, setPermission] = useState<PermissionState | null>(null);
@@ -376,3 +377,5 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
   },
 });
+
+export default withSignIn(NotificationsScreen, { title: 'Notifications', icon: Icons.bell, heading: 'Stay updated', message: 'Sign in to see your notifications.' });

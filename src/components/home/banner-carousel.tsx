@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { RemoteImage } from '@/components/product/product-image';
 import { Icon, Icons } from '@/components/ui/icon';
@@ -8,6 +8,7 @@ import { AppText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { imageUrl, type ImageKey } from '@/data/images';
 import { useTheme } from '@/hooks/use-theme';
+import { useLayout } from '@/lib/layout';
 
 const HEIGHT = 168;
 
@@ -22,8 +23,9 @@ const GAP = Spacing.three - 4;
 
 export function BannerCarousel() {
   const theme = useTheme();
-  const { width: windowWidth } = useWindowDimensions();
-  const width = Math.min(windowWidth, 900) - Spacing.three * 2;
+  const { contentWidth, isDesktop } = useLayout();
+  const width = contentWidth - Spacing.three * 2;
+  const height = isDesktop ? 340 : HEIGHT;
   const scrollRef = useRef<ScrollView>(null);
   const [active, setActive] = useState(0);
 
@@ -57,14 +59,14 @@ export function BannerCarousel() {
             accessibilityRole="button"
             accessibilityLabel={banner.title.replace('\n', ' ')}
             onPress={() => router.navigate('/categories')}
-            style={[styles.banner, { width, backgroundColor: banner.color }]}>
-            <RemoteImage uri={imageUrl(banner.image, 600, 400)} width={width * 0.5} height={HEIGHT} style={styles.image} />
+            style={[styles.banner, { width, height, backgroundColor: banner.color }]}>
+            <RemoteImage uri={imageUrl(banner.image, isDesktop ? 1200 : 600, isDesktop ? 800 : 400)} width={width * 0.5} height={height} style={styles.image} />
             <View style={[styles.fade, { backgroundColor: banner.color }]} />
-            <View style={styles.copy}>
+            <View style={[styles.copy, isDesktop && styles.copyDesktop]}>
               <AppText variant="overline" color="rgba(255,255,255,0.8)">
                 {banner.eyebrow}
               </AppText>
-              <AppText variant="title" color="#FFFFFF">
+              <AppText variant={isDesktop ? 'display' : 'title'} color="#FFFFFF">
                 {banner.title}
               </AppText>
               <View style={styles.cta}>
@@ -127,6 +129,11 @@ const styles = StyleSheet.create({
     width: '62%',
     paddingHorizontal: Spacing.four - 4,
     gap: Spacing.two,
+  },
+  copyDesktop: {
+    width: '50%',
+    paddingHorizontal: Spacing.six,
+    gap: Spacing.three,
   },
   cta: {
     flexDirection: 'row',

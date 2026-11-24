@@ -12,9 +12,49 @@ import { Env } from '@/config/env';
 import { MaxFormWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { isDemo } from '@/services';
+import { authGate } from '@/store/auth-gate';
 import { useSession } from '@/store/session';
 
 export default function AccountScreen() {
+  const { status } = useSession();
+  // the website can be browsed without an account
+  return status === 'signed-in' ? <SignedInAccount /> : <SignedOutAccount />;
+}
+
+function SignedOutAccount() {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <ScrollView style={{ backgroundColor: theme.background }} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+      <View style={[styles.hero, { backgroundColor: theme.primary, paddingTop: insets.top + Spacing.four }]}>
+        <View style={[styles.heroCircle, styles.heroCircleLarge]} />
+        <View style={styles.heroContent}>
+          <AppText variant="title" color="#FFFFFF">
+            Welcome to TheBartanwala
+          </AppText>
+          <AppText color="rgba(255,255,255,0.85)">Sign in to check out, track orders and save your favourites.</AppText>
+        </View>
+      </View>
+      <View style={styles.body}>
+        <View style={[styles.signInCard, styles.raised, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Button title="Sign in" icon={Icons.account} onPress={() => authGate.open()} />
+          <Button title="Create an account" variant="secondary" onPress={() => authGate.open({ mode: 'register' })} />
+        </View>
+        <MenuSection title="SUPPORT">
+          <MenuRow icon={Icons.help} label="Help & FAQs" detail="Orders, payments, delivery" onPress={() => router.push('/help')} />
+          <MenuRow icon={Icons.refresh} label="Returns & refunds" detail="Damaged or wrong item? We'll fix it" onPress={() => router.push('/returns')} />
+          <MenuRow icon={Icons.document} label="Terms & privacy" onPress={() => router.push('/legal')} />
+          <MenuRow icon={Icons.info} label="About TheBartanwala" detail="Your kitchen, our priority" onPress={() => router.push('/about')} />
+        </MenuSection>
+        <View style={styles.footer}>
+          <BrandLogo size={150} />
+        </View>
+      </View>
+    </ScrollView>
+  );
+}
+
+function SignedInAccount() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { user, signOut } = useSession();
@@ -72,7 +112,10 @@ export default function AccountScreen() {
           <MenuRow icon={Icons.location} label="Saved addresses" detail="Manage where we deliver" onPress={() => router.push('/addresses')} />
           <MenuRow icon={Icons.orders} label="My orders" detail="Track, view and get help" onPress={() => router.navigate('/orders')} />
           <MenuRow icon={Icons.heart} label="Wishlist" detail="Products you've saved for later" onPress={() => router.push('/wishlist')} />
-          <MenuRow icon={Icons.bell} label="Notifications" detail="Order updates and offers" onPress={() => router.push('/notifications')} />
+          {/* push notifications are a phone-app feature */}
+          {Platform.OS !== 'web' && (
+            <MenuRow icon={Icons.bell} label="Notifications" detail="Order updates and offers" onPress={() => router.push('/notifications')} />
+          )}
         </MenuSection>
 
         <MenuSection title="SUPPORT">
@@ -196,6 +239,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     marginTop: -Spacing.five,
     gap: Spacing.three,
+  },
+  signInCard: {
+    gap: Spacing.three - 4,
+    padding: Spacing.four,
+    borderRadius: Radius.xl,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   raised: {
     boxShadow: '0 8px 24px rgba(0,0,0,0.06)',

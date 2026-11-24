@@ -16,8 +16,9 @@ import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { useTheme } from '@/hooks/use-theme';
 import type { Address } from '@/services/types';
 import { addressActions, formatAddress, useAddresses } from '@/store/addresses';
+import { withSignIn } from '@/components/auth/sign-in-required';
 
-export default function AddressesScreen() {
+function AddressesScreen() {
   const theme = useTheme();
   const addresses = useAddresses();
   const [refreshing, setRefreshing] = useState(false);
@@ -161,3 +162,5 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
 });
+
+export default withSignIn(AddressesScreen, { title: 'Saved addresses', icon: Icons.location, heading: 'Your addresses', message: 'Sign in to manage your delivery addresses.' });

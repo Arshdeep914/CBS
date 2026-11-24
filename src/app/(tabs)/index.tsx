@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactElement } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandCard } from '@/components/brand-card';
@@ -12,6 +12,7 @@ import { ProductRail } from '@/components/home/product-rail';
 import { RailSkeleton, TileGridSkeleton } from '@/components/product/skeletons';
 import { FilterSheet } from '@/components/filters/filter-sheet';
 import { SearchLauncher } from '@/components/search-launcher';
+import { SiteFooter } from '@/components/web/site-footer';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { Icon, Icons } from '@/components/ui/icon';
@@ -22,7 +23,9 @@ import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
 import { EMPTY_FILTERS, encodeFilters, type Filters } from '@/lib/filters';
+import { useLayout } from '@/lib/layout';
 import { shop } from '@/services';
+import { authGate, isSignedIn, requireSignIn } from '@/store/auth-gate';
 import { useCartCount } from '@/store/cart';
 import { countsActions, useCounts } from '@/store/counts';
 import { useSession } from '@/store/session';
@@ -31,12 +34,12 @@ import { useWishlist } from '@/store/wishlist';
 type HomeItem = { key: 'header' | 'search' | 'discover' | 'sections' | 'footer' };
 
 const ITEMS: HomeItem[] = [{ key: 'header' }, { key: 'search' }, { key: 'discover' }, { key: 'sections' }, { key: 'footer' }];
+// the desktop website has its own header with search, so Home starts at the banners
+const DESKTOP_ITEMS: HomeItem[] = [{ key: 'discover' }, { key: 'sections' }, { key: 'footer' }];
 
 // the search bar sticks to the top while scrolling
 const STICKY_INDEXES = [1];
-
-/** Categories shown on home before "See all". */
-const HOME_CATEGORY_LIMIT = 7;
+const NO_STICKY: number[] = [];
 
 function greeting() {
   const hour = new Date().getHours();
@@ -46,8 +49,7 @@ function greeting() {
 export default function HomeScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
-  const contentWidth = Math.min(windowWidth, 900);
+  const { contentWidth, isDesktop } = useLayout();
   const itemCount = useCartCount();
 
   const categories = useAsync((_, options) => shop.catalog.categories(options), [], { refetchOnFocus: true });
@@ -74,7 +76,8 @@ export default function HomeScreen() {
   const wishlist = useWishlist();
   useFocusEffect(
     useCallback(() => {
-      countsActions.refresh().catch(() => {});
+      // the website can be browsed signed out; counts belong to an account
+      if (isSignedIn()) countsActions.refresh().catch(() => {});
     }, []),
   );
 
@@ -86,6 +89,12 @@ export default function HomeScreen() {
   }
 
   function renderItem({ item }: { item: HomeItem }): ReactElement | null {
+    if (item.key === 'footer' && isDesktop) return <SiteFooter />;
+    // content is a centred column on wide screens
+    return <View style={[styles.column, { maxWidth: contentWidth }]}>{renderContent(item)}</View>;
+  }
+
+  function renderContent(item: HomeItem): ReactElement | null {
     switch (item.key) {
       case 'header':
         return (
@@ -105,7 +114,7 @@ export default function HomeScreen() {
         return (
           <View style={styles.sections}>
             <BannerCarousel />
-            <CategoriesBlock state={categories} contentWidth={contentWidth} />
+            <CategoriesBlock state={categories} contentWidth={contentWidth} perRow={isDesktop ? 8 : 4} />
             <BrandsBlock state={brands} />
           </View>
         );
@@ -131,6 +140,7 @@ export default function HomeScreen() {
                 key={section.code}
                 title={section.title}
                 products={section.products}
+                cardWidth={isDesktop ? 210 : undefined}
                 onSeeAll={() =>
                   router.push({ pathname: '/search', params: { section: section.code, title: section.title } })
                 }
@@ -156,21 +166,21 @@ export default function HomeScreen() {
 
   return (
     // The top inset lives outside the list so the sticky search bar stops below the status bar.
-    <View style={[styles.flex, { backgroundColor: theme.background, paddingTop: insets.top }]}>
+    <View style={[styles.flex, { backgroundColor: theme.background, paddingTop: isDesktop ? 0 : insets.top }]}>
       <FlatList
-        data={ITEMS}
+        data={isDesktop ? DESKTOP_ITEMS : ITEMS}
         keyExtractor={(item) => item.key}
         renderItem={renderItem}
         // re-render rows when any of the three data sources changes
-        extraData={[categories.data, categories.loading, categories.error, brands.data, brands.loading, sections.data, sections.loading, sections.error, itemCount, counts, wishlist.items.length, updating]}
-        stickyHeaderIndices={STICKY_INDEXES}
+        extraData={[categories.data, categories.loading, categories.error, brands.data, brands.loading, sections.data, sections.loading, sections.error, itemCount, counts, wishlist.items.length, updating, contentWidth, isDesktop]}
+        stickyHeaderIndices={isDesktop ? NO_STICKY : STICKY_INDEXES}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={sections.refreshing || categories.refreshing || brands.refreshing} onRefresh={refreshAll} tintColor={theme.primary} colors={[theme.primary]} />
         }
-        contentContainerStyle={{ paddingBottom: itemCount > 0 ? CART_BAR_SPACE : Spacing.four }}
+        contentContainerStyle={{ paddingBottom: isDesktop ? 0 : itemCount > 0 ? CART_BAR_SPACE : Spacing.four }}
       />
-      <CartBar aboveTabBar />
+      {!isDesktop && <CartBar aboveTabBar />}
       <FilterSheet
         visible={filterOpen}
         mode="filters"
@@ -214,16 +224,21 @@ function HomeHeader({ cartCount, wishlistCount, updating }: { cartCount: number;
           {updating && <UpdatingHint />}
         </View>
       </View>
-      <HeaderButton icon={Icons.heart} label="Wishlist" badge={wishlistCount} onPress={() => router.push('/wishlist')} />
-      <HeaderButton icon={Icons.cart} label="Cart" badge={cartCount} onPress={() => router.push('/cart')} />
+      <HeaderButton icon={Icons.heart} label="Wishlist" badge={wishlistCount} onPress={() => requireSignIn('Sign in to see your wishlist', () => router.push('/wishlist'))} />
+      <HeaderButton icon={Icons.cart} label="Cart" badge={cartCount} onPress={() => requireSignIn('Sign in to see your cart', () => router.push('/cart'))} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Account"
-        onPress={() => router.navigate('/account')}
+        onPress={() => (user ? router.navigate('/account') : authGate.open())}
         style={[styles.avatar, { backgroundColor: theme.primarySoft }]}>
-        <AppText variant="captionStrong" color="primary">
-          {initials}
-        </AppText>
+        {user ? (
+          <AppText variant="captionStrong" color="primary">
+            {initials}
+          </AppText>
+        ) : (
+          // signed out (website only): opens the sign-in pop-up
+          <Icon name={Icons.account} color={theme.primary} size={20} />
+        )}
       </Pressable>
     </View>
   );
@@ -234,20 +249,24 @@ type AsyncList<T> = { data: T[] | undefined; loading: boolean; error: string | n
 function CategoriesBlock({
   state,
   contentWidth,
+  perRow,
 }: {
   state: AsyncList<{ code: string; name: string; image: string | null }>;
   contentWidth: number;
+  perRow: number;
 }) {
   const theme = useTheme();
-  const tileWidth = (contentWidth - Spacing.three * 2) / 4;
+  const tileWidth = (contentWidth - Spacing.three * 2) / perRow;
   const list = state.data ?? [];
-  const shown = list.length > HOME_CATEGORY_LIMIT + 1 ? list.slice(0, HOME_CATEGORY_LIMIT) : list;
+  // two rows, the last tile being "See all" when there are more
+  const limit = perRow * 2 - 1;
+  const shown = list.length > limit + 1 ? list.slice(0, limit) : list;
 
   return (
     <View style={styles.section}>
       <DividerTitle title="WHAT ARE YOU LOOKING FOR?" />
       {state.loading ? (
-        <TileGridSkeleton tileWidth={tileWidth} count={8} />
+        <TileGridSkeleton tileWidth={tileWidth} count={perRow * 2} />
       ) : state.error ? (
         <ErrorState compact message={state.error} onRetry={state.reload} />
       ) : (
@@ -306,6 +325,10 @@ function BrandsBlock({ state }: { state: AsyncList<{ name: string }> }) {
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
+  },
+  column: {
+    width: '100%',
+    alignSelf: 'center',
   },
   titleRow: {
     flexDirection: 'row',

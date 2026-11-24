@@ -8,6 +8,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { Icons } from '@/components/ui/icon';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useLayout } from '@/lib/layout';
 import type { ProductSummary } from '@/services/types';
 
 type PagedList = {
@@ -66,6 +67,7 @@ export function PagedProductGrid({
 }: PagedProductGridProps) {
   const theme = useTheme();
   const layout = useGridLayout(width, padding, gap);
+  const { contentWidth } = useLayout();
 
   const items: Item[] = [
     ...(intro ? [{ kind: 'intro' as const, key: 'intro' }] : []),
@@ -129,7 +131,8 @@ export function PagedProductGrid({
       refreshControl={
         <RefreshControl refreshing={list.refreshing} onRefresh={list.refresh} tintColor={theme.primary} colors={[theme.primary]} />
       }
-      contentContainerStyle={{ paddingBottom: bottomPadding }}
+      // without a given width the grid fills a centred column (wide on the desktop website)
+      contentContainerStyle={[{ paddingBottom: bottomPadding }, width === undefined && { width: '100%', maxWidth: contentWidth, alignSelf: 'center' }]}
     />
   );
 }

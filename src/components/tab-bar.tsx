@@ -6,6 +6,7 @@ import { Icon, Icons, type IconName } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useLayout } from '@/lib/layout';
 
 const TABS: Record<string, { label: string; icon: IconName; activeIcon: IconName }> = {
   index: { label: 'Home', icon: Icons.home, activeIcon: Icons.homeFill },
@@ -17,6 +18,9 @@ const TABS: Record<string, { label: string; icon: IconName; activeIcon: IconName
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  // the desktop website navigates from its top header instead
+  const { isDesktop } = useLayout();
+  if (isDesktop) return null;
 
   return (
     <View

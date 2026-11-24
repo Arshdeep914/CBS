@@ -20,6 +20,7 @@ import { toast } from '@/components/ui/toast';
 import { MaxFormWidth, Radius, Spacing } from '@/constants/theme';
 import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { useTheme } from '@/hooks/use-theme';
+import { useLayout } from '@/lib/layout';
 import { formatINR, plural } from '@/lib/format';
 import { HOME_HREF } from '@/lib/routes';
 import { isDemo, shop } from '@/services';
@@ -27,12 +28,14 @@ import type { CartLine, GatewayPayment, PaymentMode } from '@/services/types';
 import { addressActions, formatAddress, useAddresses } from '@/store/addresses';
 import { cartActions, cartTotals, useCartPending, useCartState } from '@/store/cart';
 import { useSession } from '@/store/session';
+import { withSignIn } from '@/components/auth/sign-in-required';
 
 type PendingPayment = { token: string; orderNo: string; gateway: GatewayPayment };
 
-export default function CartScreen() {
+function CartScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { isDesktop } = useLayout();
   const { user } = useSession();
   const cart = useCartState();
   const addresses = useAddresses();
@@ -146,7 +149,8 @@ export default function CartScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.primary} colors={[theme.primary]} />}
-        contentContainerStyle={styles.content}>
+        contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}>
+        <View style={isDesktop ? styles.mainColumn : styles.stack}>
         {totals.savings > 0 && (
           <View style={[styles.savings, { backgroundColor: theme.successSoft }]}>
             <Icon name={Icons.tag} color={theme.success} size={16} />
@@ -228,7 +232,10 @@ export default function CartScreen() {
           />
         </View>
 
+        </View>
+
         {/* Bill */}
+        <View style={isDesktop ? styles.sideColumn : styles.stack}>
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <AppText variant="subheading">Bill details</AppText>
           <BillRow label={`Item total (${plural(totals.itemCount, 'item')})`} value={formatINR(totals.totalMrp)} />
@@ -242,18 +249,35 @@ export default function CartScreen() {
           <AppText variant="caption" color="textMuted">
             Prices include GST. The final amount is confirmed by our server when you place the order.
           </AppText>
+          {isDesktop && (
+            <View style={styles.desktopPay}>
+              {blocker && (
+                <AppText variant="caption" color="warning">
+                  {blocker}
+                </AppText>
+              )}
+              <Button
+                title={mode === 'online' ? `Pay ${formatINR(totals.total)}` : 'Place order'}
+                onPress={placeOrder}
+                disabled={!!blocker || !!busy}
+              />
+            </View>
+          )}
+        </View>
         </View>
       </ScrollView>
     );
   }
 
-  const showBar = cart.status === 'ready' && cart.lines.length > 0;
+  const hasLines = cart.status === 'ready' && cart.lines.length > 0;
+  // the desktop page has the pay button beside the bill instead
+  const showBar = hasLines && !isDesktop;
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
       <ScreenHeader
         title="Cart"
-        subtitle={showBar ? plural(totals.itemCount, 'item') : undefined}
+        subtitle={hasLines ? plural(totals.itemCount, 'item') : undefined}
         updating={updating && cart.status === 'ready'}
       />
       {body}
@@ -441,6 +465,29 @@ function BillRow({ label, value, tone }: { label: string; value: string; tone?: 
 }
 
 const styles = StyleSheet.create({
+  stack: {
+    gap: Spacing.three - 4,
+  },
+  contentDesktop: {
+    maxWidth: 1100,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.four,
+    paddingTop: Spacing.four,
+    paddingBottom: Spacing.six,
+  },
+  mainColumn: {
+    flex: 1,
+    gap: Spacing.three,
+  },
+  sideColumn: {
+    width: 380,
+    gap: Spacing.three,
+  },
+  desktopPay: {
+    gap: Spacing.two,
+    marginTop: Spacing.two,
+  },
   flex: {
     flex: 1,
   },
@@ -575,3 +622,5 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
 });
+
+export default withSignIn(CartScreen, { title: 'Cart', icon: Icons.cart, heading: 'Your cart is waiting', message: 'Sign in to see your cart and check out.' });

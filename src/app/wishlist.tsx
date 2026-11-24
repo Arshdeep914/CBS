@@ -14,12 +14,15 @@ import { useTheme } from '@/hooks/use-theme';
 import { HOME_HREF } from '@/lib/routes';
 import { useCartCount } from '@/store/cart';
 import { wishlistActions, useWishlist } from '@/store/wishlist';
+import { withSignIn } from '@/components/auth/sign-in-required';
+import { useLayout } from '@/lib/layout';
 
-export default function WishlistScreen() {
+function WishlistScreen() {
   const theme = useTheme();
   const wishlist = useWishlist();
   const cartCount = useCartCount();
   const layout = useGridLayout();
+  const { contentMax } = useLayout();
   const [refreshing, setRefreshing] = useState(false);
 
   // re-read the wishlist on every visit; the saved list stays on screen meanwhile
@@ -63,7 +66,7 @@ export default function WishlistScreen() {
           data={toRows(wishlist.items, layout.columns)}
           keyExtractor={(row) => row[0].id}
           renderItem={({ item }) => <ProductGridRow products={item} {...layout} />}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, { maxWidth: contentMax }]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.primary} colors={[theme.primary]} />}
         />
       )}
@@ -80,9 +83,10 @@ const styles = StyleSheet.create({
   },
   list: {
     width: '100%',
-    maxWidth: 900,
     alignSelf: 'center',
     paddingTop: Spacing.three,
     paddingBottom: Spacing.six,
   },
 });
+
+export default withSignIn(WishlistScreen, { title: 'Wishlist', icon: Icons.heart, heading: 'Save what you love', message: 'Sign in to see the products you have saved.' });

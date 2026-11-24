@@ -19,6 +19,7 @@ import { HOME_HREF } from '@/lib/routes';
 import { shop } from '@/services';
 import type { Order } from '@/services/types';
 import { cacheOrders, CANCELLED_CODES, isActiveOrder, mergeOrders } from '@/store/orders';
+import { withSignIn } from '@/components/auth/sign-in-required';
 
 type Segment = 'all' | 'active' | 'delivered' | 'cancelled';
 
@@ -31,7 +32,7 @@ const SEGMENTS: { id: Segment; label: string }[] = [
 
 const PAGE_SIZE = 10;
 
-export default function OrdersScreen() {
+function OrdersScreen() {
   const theme = useTheme();
   const [segment, setSegment] = useState<Segment>('all');
   const list = useInfiniteList(async (page) => {
@@ -220,3 +221,5 @@ const styles = StyleSheet.create({
     gap: 2,
   },
 });
+
+export default withSignIn(OrdersScreen, { title: 'Orders', icon: Icons.orders, heading: 'Track your orders', message: 'Sign in to see and track your orders.', showBack: false });

@@ -16,6 +16,8 @@ type BrandLogoProps = {
   size?: number;
   /** `full` = the TheBartanwala wordmark (remote-configurable); `mark` = just the emblem. */
   variant?: 'full' | 'mark';
+  /** No white card or shadow — for places that are already white (the website header). */
+  plain?: boolean;
 };
 
 /**
@@ -25,7 +27,7 @@ type BrandLogoProps = {
  * mode because the artwork has black lettering. The `mark` variant always uses
  * the built-in emblem.
  */
-export function BrandLogo({ size = 140, variant = 'full' }: BrandLogoProps) {
+export function BrandLogo({ size = 140, variant = 'full', plain = false }: BrandLogoProps) {
   const { config } = useAppConfig();
   const remote = variant === 'full' ? config.logo : null;
   const [failedUri, setFailedUri] = useState<string | null>(null);
@@ -38,10 +40,10 @@ export function BrandLogo({ size = 140, variant = 'full' }: BrandLogoProps) {
     : variant === 'mark'
       ? MARK_ASPECT_RATIO
       : LOCAL_ASPECT_RATIO;
-  const padding = Math.round(size * (variant === 'mark' ? 0.1 : 0.06));
+  const padding = plain ? 0 : Math.round(size * (variant === 'mark' ? 0.1 : 0.06));
 
   return (
-    <View style={[styles.card, { width: size, padding, borderRadius: size > 80 ? Radius.xl : Radius.sm }]}>
+    <View style={[!plain && styles.card, { width: size, padding, borderRadius: size > 80 ? Radius.xl : Radius.sm }]}>
       <Image
         source={useRemote ? { uri: remote.uri } : variant === 'mark' ? LOCAL_MARK : LOCAL_LOGO}
         style={{ width: '100%', aspectRatio }}

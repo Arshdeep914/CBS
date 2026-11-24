@@ -13,8 +13,9 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatDate, formatINR } from '@/lib/format';
 import { HOME_HREF } from '@/lib/routes';
 import { CANCELLED_CODES, getCachedOrder, ORDER_STEPS, RETURNED_CODE, stepIndex } from '@/store/orders';
+import { withSignIn } from '@/components/auth/sign-in-required';
 
-export default function OrderScreen() {
+function OrderScreen() {
   const theme = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const order = getCachedOrder(id);
@@ -179,3 +180,5 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
   },
 });
+
+export default withSignIn(OrderScreen, { title: 'Order', icon: Icons.orders, heading: 'Track your order', message: 'Sign in to see this order.' });

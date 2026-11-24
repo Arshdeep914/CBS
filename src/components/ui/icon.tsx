@@ -1,4 +1,7 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { Platform } from 'react-native';
+
+import { SvgIcon } from '@/components/ui/svg-icon';
 
 type SymbolNames = Exclude<SymbolViewProps['name'], string>;
 
@@ -17,6 +20,8 @@ type IconProps = {
 };
 
 export function Icon({ name, color, size = 20, weight }: IconProps) {
+  // the website draws icons as inline SVG instead of loading the icon font
+  if (Platform.OS === 'web') return <SvgIcon name={name.android} color={color} size={size} />;
   return (
     <SymbolView
       name={{ ios: name.ios, android: name.android, web: name.android }}

@@ -1,7 +1,7 @@
 import '@/global.css';
 
 /**
- * TheBartanwala.com brand palette. `primary` is sampled from the logo red (#EC1012).
+ * TheBartanwala brand palette. `primary` is sampled from the logo red (#EC1012).
  * Every screen reads colors through `useTheme()` so light and dark mode stay in sync.
  */
 export const Colors = {

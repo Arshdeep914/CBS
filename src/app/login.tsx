@@ -122,7 +122,7 @@ export default function LoginScreen() {
       // verified: sign straight in with the password they just chose
       try {
         await signIn(email.trim(), password);
-        toast.show('Account created — welcome to TheBartanwala.com!', 'success');
+        toast.show('Account created — welcome to TheBartanwala!', 'success');
       } catch {
         // the account exists; only the automatic sign-in failed
         toast.show('Your account is ready. Please sign in to continue.', 'info');
@@ -375,7 +375,7 @@ export default function LoginScreen() {
 
           {mode === 'signin' && (
             <View style={styles.footer}>
-              <AppText color="textSecondary">New to TheBartanwala.com?</AppText>
+              <AppText color="textSecondary">New to TheBartanwala?</AppText>
               <Pressable onPress={() => startFresh('register')} hitSlop={8}>
                 <AppText variant="bodyStrong" color="primary">
                   Create an account

@@ -101,7 +101,7 @@ function checkoutHtml(payment: GatewayPayment, color: string) {
     key: payment.key,
     amount: Math.round(payment.amount * 100),
     currency: 'INR',
-    name: 'TheBartanwala.com',
+    name: 'TheBartanwala',
     description: payment.description,
     order_id: payment.orderId,
     prefill: payment.prefill,

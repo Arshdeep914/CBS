@@ -14,13 +14,13 @@ const MARK_ASPECT_RATIO = 783 / 378;
 type BrandLogoProps = {
   /** Width of the logo card in points. */
   size?: number;
-  /** `full` = the TheBartanwala.com wordmark (remote-configurable); `mark` = just the emblem. */
+  /** `full` = the TheBartanwala wordmark (remote-configurable); `mark` = just the emblem. */
   variant?: 'full' | 'mark';
 };
 
 /**
  * The brand logo on a white card. It comes from the backend's configuration
- * when there is one, otherwise the built-in TheBartanwala.com logo — which is
+ * when there is one, otherwise the built-in TheBartanwala logo — which is
  * also used if the remote image fails to load. The card stays white in dark
  * mode because the artwork has black lettering. The `mark` variant always uses
  * the built-in emblem.
@@ -48,7 +48,7 @@ export function BrandLogo({ size = 140, variant = 'full' }: BrandLogoProps) {
         contentFit="contain"
         cachePolicy="memory-disk"
         transition={0}
-        accessibilityLabel="TheBartanwala.com logo"
+        accessibilityLabel="TheBartanwala logo"
         onLoad={(event) => {
           const { width, height } = event.source;
           if (useRemote && !remote.aspectRatio && width > 0 && height > 0) {

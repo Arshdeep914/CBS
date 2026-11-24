@@ -9,7 +9,7 @@
  * ("Dispatched in 24–48 hrs", "Easy returns on damaged items").
  */
 export const COMPANY = {
-  name: 'TheBartanwala.com',
+  name: 'TheBartanwala',
   tagline: 'Your Kitchen, Our Priority',
   /** What we sell — shown on About; matches the categories on the logo. */
   range: ['Stainless steel', 'Brass', 'Copper', 'Plastic', 'Glassware', 'Kitchen essentials'],

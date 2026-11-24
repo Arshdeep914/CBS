@@ -199,7 +199,7 @@ function PermissionCard({ state, asking, onAllow }: { state: PermissionState | n
   const config = {
     granted: { icon: Icons.checkCircle, fg: theme.success, bg: theme.successSoft, title: 'Notifications are on', text: 'You’ll hear from us about your orders and offers.' },
     undetermined: { icon: Icons.bell, fg: theme.primary, bg: theme.primarySoft, title: 'Turn on notifications', text: 'Get order updates and offers on this phone.' },
-    denied: { icon: Icons.alert, fg: theme.warning, bg: theme.warningSoft, title: 'Notifications are off', text: 'They’re blocked for TheBartanwala.com. Turn them on in your phone’s settings.' },
+    denied: { icon: Icons.alert, fg: theme.warning, bg: theme.warningSoft, title: 'Notifications are off', text: 'They’re blocked for TheBartanwala. Turn them on in your phone’s settings.' },
     unsupported: { icon: Icons.info, fg: theme.textSecondary, bg: theme.surfaceMuted, title: 'Not available here', text: 'Notifications work in the Android and iPhone app, not in the browser.' },
   }[state];
 

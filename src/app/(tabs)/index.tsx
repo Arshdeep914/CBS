@@ -145,7 +145,7 @@ export default function HomeScreen() {
               Your kitchen,{'\n'}our priority.
             </AppText>
             <AppText variant="caption" color="textMuted">
-              TheBartanwala.com · Steel · Brass · Copper · Glassware
+              TheBartanwala · Steel · Brass · Copper · Glassware
             </AppText>
           </View>
         );
@@ -209,7 +209,7 @@ function HomeHeader({ cartCount, wishlistCount, updating }: { cartCount: number;
         </AppText>
         <View style={styles.titleRow}>
           <AppText variant="subheading" numberOfLines={1} style={styles.shrink}>
-            TheBartanwala.com
+            TheBartanwala
           </AppText>
           {updating && <UpdatingHint />}
         </View>

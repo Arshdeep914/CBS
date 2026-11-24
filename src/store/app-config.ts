@@ -25,7 +25,7 @@ import { Env } from '@/config/env';
  */
 
 export type AppConfig = {
-  /** Remote logo; null = the built-in TheBartanwala.com logo. */
+  /** Remote logo; null = the built-in TheBartanwala logo. */
   logo: { uri: string; aspectRatio: number | null } | null;
 };
 

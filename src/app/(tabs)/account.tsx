@@ -79,7 +79,7 @@ export default function AccountScreen() {
           <MenuRow icon={Icons.help} label="Help & FAQs" detail="Orders, payments, delivery" onPress={() => router.push('/help')} />
           <MenuRow icon={Icons.refresh} label="Returns & refunds" detail="Damaged or wrong item? We'll fix it" onPress={() => router.push('/returns')} />
           <MenuRow icon={Icons.document} label="Terms & privacy" onPress={() => router.push('/legal')} />
-          <MenuRow icon={Icons.info} label="About TheBartanwala.com" detail="Your kitchen, our priority" onPress={() => router.push('/about')} />
+          <MenuRow icon={Icons.info} label="About TheBartanwala" detail="Your kitchen, our priority" onPress={() => router.push('/about')} />
         </MenuSection>
 
         <Button title="Sign out" icon={Icons.logout} variant="secondary" onPress={confirmSignOut} />
@@ -87,7 +87,7 @@ export default function AccountScreen() {
         <View style={styles.footer}>
           <BrandLogo size={150} />
           <AppText variant="caption" color="textMuted">
-            TheBartanwala.com v{Constants.expoConfig?.version ?? '1.0.0'}
+            TheBartanwala v{Constants.expoConfig?.version ?? '1.0.0'}
           </AppText>
           <AppText variant="micro" color="textMuted">
             {Env.offline

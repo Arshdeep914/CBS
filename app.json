@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "TheBartanwala.com",
+    "name": "TheBartanwala",
     "slug": "cbs-kitchenware",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -36,11 +36,11 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#FFFFFF",
-          "image": "./assets/images/logo.png",
-          "imageWidth": 240,
+          "image": "./assets/images/splash-logo.png",
+          "imageWidth": 288,
           "dark": {
             "backgroundColor": "#121110",
-            "image": "./assets/images/logo-dark.png"
+            "image": "./assets/images/splash-logo-dark.png"
           }
         }
       ],

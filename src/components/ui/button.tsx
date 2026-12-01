@@ -23,9 +23,16 @@ export function Button({
 }: ButtonProps) {
   const theme = useTheme();
   const inactive = disabled || loading;
+  // a disabled primary button turns neutral grey rather than a faded red
+  const greyed = disabled && variant === 'primary';
 
-  const foreground =
-    variant === 'primary' ? theme.onPrimary : variant === 'secondary' ? theme.text : theme.primary;
+  const foreground = greyed
+    ? theme.textMuted
+    : variant === 'primary'
+      ? theme.onPrimary
+      : variant === 'secondary'
+        ? theme.text
+        : theme.primary;
 
   return (
     <Pressable
@@ -37,7 +44,7 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         variant === 'primary' && {
-          backgroundColor: pressed ? theme.primaryPressed : theme.primary,
+          backgroundColor: greyed ? theme.surfaceMuted : pressed ? theme.primaryPressed : theme.primary,
         },
         variant === 'secondary' && {
           backgroundColor: pressed ? theme.surfaceMuted : theme.surface,
@@ -45,7 +52,7 @@ export function Button({
           borderWidth: StyleSheet.hairlineWidth * 2,
         },
         variant === 'ghost' && pressed && { backgroundColor: theme.primarySoft },
-        disabled && styles.disabled,
+        disabled && !greyed && styles.disabled,
       ]}>
       {loading ? (
         <ActivityIndicator color={foreground} />

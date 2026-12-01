@@ -74,6 +74,7 @@ export const Icons = {
   truck: { ios: 'truck.box', android: 'local_shipping' },
   box: { ios: 'shippingbox', android: 'inventory_2' },
   call: { ios: 'phone', android: 'call' },
+  contactPhone: { ios: 'person.text.rectangle', android: 'contact_phone' },
   support: { ios: 'headphones', android: 'support_agent' },
   invoice: { ios: 'doc.text', android: 'receipt_long' },
   document: { ios: 'doc', android: 'description' },
@@ -97,4 +98,8 @@ export const Icons = {
   gift: { ios: 'gift', android: 'redeem' },
   heart: { ios: 'heart', android: 'favorite_border' },
   heartFill: { ios: 'heart.fill', android: 'favorite' },
+  arrowForward: { ios: 'arrow.right', android: 'arrow_forward' },
+  cookware: { ios: 'frying.pan', android: 'skillet' },
+  dining: { ios: 'fork.knife', android: 'restaurant' },
+  card: { ios: 'creditcard', android: 'credit_card' },
 } satisfies Record<string, IconName>;

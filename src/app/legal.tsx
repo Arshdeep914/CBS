@@ -58,7 +58,7 @@ function Terms() {
     <>
       <Section title="1. About these terms">
         <Para>
-          These terms apply when you use the {COMPANY.name} app and buy products through it from {name}
+          These terms apply when you use the {COMPANY.name} app or website and buy products through it from {name}
           {COMPANY.address ? `, ${COMPANY.address}` : ''}. By creating an account or placing an order, you agree to them.
         </Para>
       </Section>
@@ -66,7 +66,7 @@ function Terms() {
         <Bullets
           items={[
             'Give accurate details (name, email, mobile number, delivery address) and keep them up to date.',
-            'Keep your password private. You are responsible for activity on your account.',
+            'You sign in with a one-time code (OTP) sent to your mobile number. Never share it with anyone — we will never ask for it. You are responsible for activity on your account.',
             'We may suspend accounts that are misused or used for fraud.',
           ]}
         />
@@ -140,7 +140,7 @@ function Privacy() {
       <Section title="What we collect">
         <Bullets
           items={[
-            'Account details: your name, email address, mobile number and password (stored securely by our servers).',
+            'Account details: your name, mobile number and, if you give it, your email address. We use your mobile number to send you a one-time code (OTP) to sign in.',
             'Delivery addresses you save.',
             'Orders, cart and wishlist, so we can fulfil orders and show your history.',
             'If you allow notifications: a push token that lets us send notifications to this device.',
@@ -170,15 +170,15 @@ function Privacy() {
           items={[
             'Delivery partners — your name, phone number and address, to deliver your order.',
             'Our payment gateway (Razorpay) — to process payments and refunds.',
-            'Service providers that host our systems and deliver notifications, under confidentiality.',
+            'Service providers that host our systems and deliver sign-in codes and notifications (such as messaging platforms), under confidentiality.',
             'Authorities, when required by law.',
           ]}
         />
       </Section>
       <Section title="On your phone">
         <Para>
-          The app keeps your sign-in session in your phone’s secure storage so you stay signed in. Signing out removes
-          it, and stops notifications to this device.
+          The app keeps your sign-in session in your phone’s secure storage (on the website, in your browser’s storage) so
+          you stay signed in. Signing out removes it, and stops notifications to this device.
         </Para>
       </Section>
       <Section title="Your choices">
@@ -186,7 +186,8 @@ function Privacy() {
           items={[
             'Update your addresses any time in Account → Saved addresses.',
             'Turn notifications on or off in Account → Notifications or in your phone’s settings.',
-            'Ask us for a copy of your data, to correct it, or to delete your account by contacting support.',
+            'Ask us for a copy of your data or to correct it by contacting support.',
+            'Delete your account and personal data at any time — see Account → Delete my account, or the “Delete your account” page on our website.',
           ]}
         />
       </Section>

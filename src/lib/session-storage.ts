@@ -10,8 +10,10 @@ export type StoredUser = {
   /** The backend's user code — the `uid` sent on cart, order and address calls. */
   code: string;
   name: string;
-  /** The login name, which is the customer's email. */
+  /** Email on file; empty for mobile-only accounts. */
   email: string;
+  /** 10-digit mobile number. */
+  mobile?: string;
 };
 
 export type Session = {

@@ -14,12 +14,15 @@ import { getSession } from '@/lib/session-storage';
 export class ApiError extends Error {
   readonly messageCode: number;
   readonly status: number;
+  /** The envelope's `data`, which some refusals use (e.g. a resend wait). */
+  readonly data: unknown;
 
-  constructor(message: string, messageCode = 0, status = 0) {
+  constructor(message: string, messageCode = 0, status = 0, data: unknown = null) {
     super(message);
     this.name = 'ApiError';
     this.messageCode = messageCode;
     this.status = status;
+    this.data = data;
   }
 }
 

@@ -15,6 +15,18 @@ export const ENDPOINTS = {
     VALIDATE_DEVICE: 'api/Mobile/ValidateDevice',
     REGISTER_DEVICE: 'api/Mobile/RegisterDevice',
   },
+  /**
+   * Sign in / sign up with a mobile number and a WhatsApp OTP (guide:
+   * MarketplaceCustomerMobileSignIn_API.pdf). Called signed out — never with X-AUTH.
+   */
+  MOBILE_SIGN_IN: {
+    /** Sends the OTP to an existing customer, or answers 167 (no account with this number). */
+    REQUEST_OTP: 'api/pk/MarketplaceCustomerMobileSignIn/RequestOtp',
+    /** After 167: takes the name (and optional email) and sends the OTP. Nothing is saved yet. */
+    REGISTER: 'api/pk/MarketplaceCustomerMobileSignIn/Register',
+    /** Checks the OTP, creates the account if new, and returns the session (as Customer/auth). */
+    VERIFY_OTP: 'api/pk/MarketplaceCustomerMobileSignIn/VerifyOtp',
+  },
   CUSTOMER: {
     /** v2 sign-up: the customer chooses their password up front, then verifies an emailed OTP. */
     REGISTER: 'api/pk/Customer/v2/register',

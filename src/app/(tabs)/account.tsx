@@ -43,6 +43,7 @@ function SignedOutAccount() {
         <MenuSection title="SUPPORT">
           <MenuRow icon={Icons.help} label="Help & FAQs" detail="Orders, payments, delivery" onPress={() => router.push('/help')} />
           <MenuRow icon={Icons.refresh} label="Returns & refunds" detail="Damaged or wrong item? We'll fix it" onPress={() => router.push('/returns')} />
+          <MenuRow icon={Icons.truck} label="Shipping & delivery" detail="Delivery times and charges" onPress={() => router.push('/shipping')} />
           <MenuRow icon={Icons.document} label="Terms & privacy" onPress={() => router.push('/legal')} />
           <MenuRow icon={Icons.info} label="About TheBartanwala" detail="Your kitchen, our priority" onPress={() => router.push('/about')} />
         </MenuSection>
@@ -58,7 +59,7 @@ function SignedInAccount() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { user, signOut } = useSession();
-  const initials = (user?.name || user?.email || '?')
+  const initials = (user?.name || user?.email || user?.mobile || '?')
     .trim()
     .split(/\s+/)
     .map((w) => w[0])
@@ -93,7 +94,7 @@ function SignedInAccount() {
                 {user?.name || 'Your account'}
               </AppText>
               <AppText color="rgba(255,255,255,0.85)" numberOfLines={1}>
-                {user?.email}
+                {user?.email || (user?.mobile ? `+91 ${user.mobile}` : '')}
               </AppText>
             </View>
           </View>
@@ -121,11 +122,13 @@ function SignedInAccount() {
         <MenuSection title="SUPPORT">
           <MenuRow icon={Icons.help} label="Help & FAQs" detail="Orders, payments, delivery" onPress={() => router.push('/help')} />
           <MenuRow icon={Icons.refresh} label="Returns & refunds" detail="Damaged or wrong item? We'll fix it" onPress={() => router.push('/returns')} />
+          <MenuRow icon={Icons.truck} label="Shipping & delivery" detail="Delivery times and charges" onPress={() => router.push('/shipping')} />
           <MenuRow icon={Icons.document} label="Terms & privacy" onPress={() => router.push('/legal')} />
           <MenuRow icon={Icons.info} label="About TheBartanwala" detail="Your kitchen, our priority" onPress={() => router.push('/about')} />
         </MenuSection>
 
         <Button title="Sign out" icon={Icons.logout} variant="secondary" onPress={confirmSignOut} />
+        <Button title="Delete my account" icon={Icons.trash} variant="ghost" onPress={() => router.push('/delete-account')} />
 
         <View style={styles.footer}>
           <BrandLogo size={150} />

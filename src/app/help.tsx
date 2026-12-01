@@ -90,8 +90,8 @@ const TOPICS: { title: string; icon: IconName; faqs: Faq[] }[] = [
     icon: Icons.account,
     faqs: [
       {
-        q: 'I forgot my password.',
-        a: 'On the sign-in screen tap Forgot password?, enter your email and a new password, then enter the 6-digit code we email you.',
+        q: 'How do I sign in?',
+        a: 'There’s no password to remember. Enter your mobile number, tap Get OTP and type the 6-digit code we send you. New here? We’ll ask for your name and create your account.',
       },
       {
         q: 'How do I manage notifications?',

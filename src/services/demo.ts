@@ -250,25 +250,25 @@ export const demoShop: ShopService = {
     },
   },
 
+  // offline demo (no API URL): any number works; numbers ending in 0 count as new customers
   auth: {
-    async signIn(email) {
-      await wait(700);
-      const name = email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-      return { jwt: 'demo', pksoftToken: 'demo', user: { code: 'demo-user', name: name || 'Demo Shopper', email } };
-    },
-    async register() {
-      await wait(700);
-      return { token: 'demo', message: 'Demo mode: enter any 6-digit code.' };
-    },
-    async verifyRegistration() {
+    async requestOtp(mobile) {
       await wait(600);
+      if (mobile.endsWith('0')) return { notFound: true as const, mobile };
+      return demoOtp(mobile, false, 'Demo Shopper');
     },
-    async requestPasswordReset() {
+    async register({ mobile }) {
       await wait(600);
-      return { otpSent: true, token: 'demo', message: 'Demo mode: enter any 6-digit code.' };
+      return demoOtp(mobile, true, null);
     },
-    async confirmPasswordReset() {
+    async verifyOtp({ mobile }) {
       await wait(600);
+      return {
+        jwt: 'demo',
+        pksoftToken: 'demo',
+        isNewCustomer: false,
+        user: { code: 'demo-user', name: 'Demo Shopper', email: '', mobile },
+      };
     },
   },
 
@@ -405,3 +405,15 @@ export const demoShop: ShopService = {
     },
   },
 };
+
+function demoOtp(mobile: string, isNewCustomer: boolean, customerName: string | null) {
+  return {
+    token: 'demo',
+    maskedMobile: `${mobile.slice(0, 2)}XXXXXX${mobile.slice(-2)}`,
+    isNewCustomer,
+    customerName,
+    expiresInSeconds: 300,
+    resendAfterSeconds: 60,
+    message: 'Demo mode: enter any 6-digit code.',
+  };
+}

@@ -1,94 +1,187 @@
+import { router, type Href } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { Fragment } from 'react';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuthForms } from '@/components/auth/auth-forms';
+import { KitchenPattern } from '@/components/auth/kitchen-pattern';
 import { BrandLogo } from '@/components/brand-logo';
+import { Icon, Icons, type IconName } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
 import { MaxFormWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-/** The phone app's sign-in screen (the app is sign-in-first). The website uses the AuthModal pop-up instead. */
+/** How far the white sheet sits over the red header. */
+const OVERLAP = 30;
+
+const PROMISES: { icon: IconName; title: string; detail: string; href?: Href }[] = [
+  { icon: Icons.truck, title: 'Pan-India', detail: 'Delivery', href: '/shipping' },
+  { icon: Icons.rupee, title: 'UPI', detail: 'Accepted' },
+  { icon: Icons.shield, title: 'Secure', detail: 'Payments' },
+];
+
+/**
+ * The phone app's sign-in screen (the app is sign-in-first; the website uses
+ * the AuthModal pop-up instead): a red brand header and a white sheet with
+ * the form, both on a WhatsApp-style kitchenware doodle wallpaper. The layout
+ * stays put when the keyboard opens; the sheet simply scrolls.
+ */
 export default function LoginScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const heroHeight = Math.min(Math.max(height * 0.36, insets.top + 230), insets.top + 320);
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={[styles.flex, { backgroundColor: theme.background }]}>
+    <KeyboardAvoidingView behavior="padding" style={[styles.flex, { backgroundColor: theme.surface }]}>
       <StatusBar style="light" />
-      <ScrollView
-        contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + Spacing.four }]}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
-        <View style={[styles.hero, { backgroundColor: theme.primary, paddingTop: insets.top }]}>
-          <View style={[styles.heroCircle, styles.heroCircleLarge]} />
-          <View style={[styles.heroCircle, styles.heroCircleSmall]} />
-          <AppText variant="overline" color="rgba(255,255,255,0.85)" style={styles.heroEyebrow}>
-            YOUR KITCHEN · OUR PRIORITY
-          </AppText>
-        </View>
 
-        <View style={styles.logo}>
-          <BrandLogo size={240} />
-        </View>
+      {/* brand header */}
+      <View
+        style={[
+          styles.hero,
+          { height: heroHeight, paddingTop: insets.top, paddingBottom: OVERLAP, backgroundColor: theme.primary },
+        ]}>
+        <KitchenPattern variant="light" />
+        <View style={styles.glow} />
+        <BrandLogo size={208} />
+        <AppText variant="overline" color="rgba(255, 255, 255, 0.95)" style={styles.tagline}>
+          STEEL · BRASS · COPPER · GLASSWARE
+        </AppText>
+      </View>
 
-        <View style={styles.body}>
-          <AuthForms />
-        </View>
-      </ScrollView>
+      {/* form sheet */}
+      <View style={[styles.sheet, { backgroundColor: theme.surface }]}>
+        <KitchenPattern variant="dark" />
+        <ScrollView
+          contentContainerStyle={[styles.sheetContent, { paddingBottom: insets.bottom + Spacing.four }]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
+          <View style={styles.column}>
+            <AuthForms autoFocus={false} showReassurance={false} />
+
+            <View style={styles.footer}>
+              <Promises />
+              <AppText color="textSecondary" style={styles.help}>
+                Need help?{' '}
+                <AppText variant="bodyStrong" color="primary" accessibilityRole="link" onPress={() => router.push('/help')}>
+                  Contact Support
+                </AppText>
+              </AppText>
+            </View>
+          </View>
+        </ScrollView>
+      </View>
     </KeyboardAvoidingView>
   );
 }
 
-const HERO_HEIGHT = 210;
-const LOGO_OVERLAP = 84;
+/** What shopping here gets you; links to the policy behind it where there is one. */
+function Promises() {
+  const theme = useTheme();
+  return (
+    <View style={[styles.promises, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      {PROMISES.map((p, i) => (
+        <Fragment key={p.title}>
+          {i > 0 && <View style={[styles.promiseDivider, { backgroundColor: theme.border }]} />}
+          <Pressable
+            accessibilityRole={p.href ? 'link' : undefined}
+            accessibilityLabel={`${p.title} ${p.detail}`}
+            disabled={!p.href}
+            onPress={() => p.href && router.push(p.href)}
+            style={({ pressed }) => [styles.promise, pressed && styles.pressed]}>
+            <View style={[styles.promiseIcon, { backgroundColor: theme.primarySoft }]}>
+              <Icon name={p.icon} color={theme.primary} size={18} />
+            </View>
+            <View style={styles.promiseText}>
+              <AppText variant="captionStrong">{p.title}</AppText>
+              <AppText variant="caption" color="textSecondary">
+                {p.detail}
+              </AppText>
+            </View>
+          </Pressable>
+        </Fragment>
+      ))}
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  scroll: {
-    flexGrow: 1,
-  },
   hero: {
-    minHeight: HERO_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingBottom: LOGO_OVERLAP - Spacing.three,
-    borderBottomLeftRadius: 36,
-    borderBottomRightRadius: 36,
+    gap: Spacing.three,
     overflow: 'hidden',
   },
-  heroCircle: {
+  glow: {
     position: 'absolute',
-    borderRadius: Radius.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.07)',
-  },
-  heroCircleLarge: {
     width: 320,
     height: 320,
-    top: -170,
-    right: -110,
+    borderRadius: 160,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
-  heroCircleSmall: {
-    width: 180,
-    height: 180,
-    bottom: -90,
-    left: -60,
+  tagline: {
+    letterSpacing: 2,
   },
-  heroEyebrow: {
-    letterSpacing: 3,
-  },
-  logo: {
-    alignItems: 'center',
-    marginTop: -LOGO_OVERLAP,
-  },
-  body: {
+  sheet: {
     flex: 1,
+    marginTop: -OVERLAP,
+    borderTopLeftRadius: Radius.xl + 4,
+    borderTopRightRadius: Radius.xl + 4,
+    overflow: 'hidden',
+  },
+  sheetContent: {
+    flexGrow: 1,
+    paddingTop: Spacing.five,
+    paddingHorizontal: Spacing.four,
+  },
+  column: {
+    flexGrow: 1,
     width: '100%',
     maxWidth: MaxFormWidth,
     alignSelf: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.four,
+  },
+  footer: {
+    marginTop: 'auto',
+    paddingTop: Spacing.five,
+    gap: Spacing.three + 2,
+  },
+  promises: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: Spacing.three,
+    borderRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    boxShadow: '0 4px 14px rgba(60, 20, 20, 0.06)',
+  },
+  promise: {
+    flex: 1,
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+  promiseDivider: {
+    width: StyleSheet.hairlineWidth,
+    alignSelf: 'stretch',
+    marginVertical: Spacing.two,
+  },
+  promiseIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  promiseText: {
+    alignItems: 'center',
+  },
+  help: {
+    textAlign: 'center',
   },
 });

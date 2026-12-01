@@ -1,4 +1,4 @@
-import { useState, type Ref } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import { Icon, Icons, type IconName } from '@/components/ui/icon';
@@ -7,19 +7,26 @@ import { useTheme } from '@/hooks/use-theme';
 
 type TextFieldProps = TextInputProps & {
   label: string;
-  icon: IconName;
+  /** Drawn inside the field, before the text. */
+  icon?: IconName;
+  /** Drawn beside the label above the field. */
+  labelIcon?: IconName;
   error?: string;
   ref?: Ref<TextInput>;
+  /** Shown inside the field before the text, e.g. a country code. */
+  prefix?: ReactNode;
 };
 
 export function TextField({
   label,
   icon,
+  labelIcon,
   error,
   secureTextEntry,
   onFocus,
   onBlur,
   style,
+  prefix,
   ...rest
 }: TextFieldProps) {
   const theme = useTheme();
@@ -31,7 +38,10 @@ export function TextField({
 
   return (
     <View style={styles.wrapper}>
-      <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
+      <View style={styles.labelRow}>
+        {labelIcon && <Icon name={labelIcon} color={error ? theme.danger : theme.primary} size={18} />}
+        <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
+      </View>
 
       <View
         style={[
@@ -39,7 +49,8 @@ export function TextField({
           { backgroundColor: theme.surface, borderColor },
           focused && styles.fieldFocused,
         ]}>
-        <Icon name={icon} color={iconColor} size={18} />
+        {icon && <Icon name={icon} color={iconColor} size={18} />}
+        {prefix}
         <TextInput
           {...rest}
           accessibilityLabel={label}
@@ -81,6 +92,11 @@ const styles = StyleSheet.create({
   wrapper: {
     gap: Spacing.two,
   },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one + 2,
+  },
   label: {
     fontSize: 14,
     fontWeight: '600',
@@ -104,6 +120,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     // The field draws its own focus border; hide the browser outline on web.
     outlineWidth: 0,
+    outlineColor: 'transparent',
   },
   errorRow: {
     flexDirection: 'row',

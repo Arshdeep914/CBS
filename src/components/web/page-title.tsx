@@ -37,6 +37,8 @@ const STATIC_TITLES: Record<string, string | undefined> = {
   '/notifications': 'Notifications',
   '/help': 'Help & FAQs',
   '/returns': 'Returns & refunds',
+  '/shipping': 'Shipping & delivery',
+  '/delete-account': 'Delete your account',
   '/legal': 'Terms & privacy',
   '/about': 'About us',
   '/login': 'Sign in',

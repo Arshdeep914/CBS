@@ -201,7 +201,7 @@ function HomeHeader({ cartCount, wishlistCount, updating }: { cartCount: number;
   const theme = useTheme();
   const { user } = useSession();
   const firstName = user?.name.trim().split(/\s+/)[0];
-  const initials = (user?.name || user?.email || '?')
+  const initials = (user?.name || user?.email || user?.mobile || '?')
     .trim()
     .split(/\s+/)
     .map((w) => w[0])

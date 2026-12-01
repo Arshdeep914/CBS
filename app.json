@@ -8,7 +8,7 @@
     "scheme": "cbskitchenware",
     "userInterfaceStyle": "light",
     "ios": {
-      "bundleIdentifier": "com.cbskitchenware.trade",
+      "bundleIdentifier": "com.thebartanwala.app",
       "buildNumber": "1",
       "supportsTablet": true,
       "config": {
@@ -16,7 +16,7 @@
       }
     },
     "android": {
-      "package": "com.cbskitchenware.trade",
+      "package": "com.thebartanwala.app",
       "googleServicesFile": "./google-services.json",
       "versionCode": 1,
       "adaptiveIcon": {

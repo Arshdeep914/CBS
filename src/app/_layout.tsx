@@ -1,11 +1,12 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRootNavigationState } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AuthModal } from '@/components/auth/auth-modal';
+import { BrandSplash } from '@/components/brand-splash';
 import { PortalHost } from '@/components/ui/portal';
 import { DesktopHeader } from '@/components/web/desktop-header';
 import { RouteTitle } from '@/components/web/page-title';
@@ -15,6 +16,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { IS_WEB, useLayout } from '@/lib/layout';
 import { configureNotifications, listenForTaps } from '@/lib/notifications';
 import { loadAppConfig, useAppConfig } from '@/store/app-config';
+import { loadOnboarding, useOnboarding } from '@/store/onboarding';
 import { SessionProvider, useSession } from '@/store/session';
 
 const LightNavTheme = {
@@ -45,6 +47,13 @@ const DarkNavTheme = {
 void configureNotifications();
 // logo + tabs from the backend; the splash screen waits for it (max 3 s)
 void loadAppConfig();
+// first launch on this phone? (the welcome slides show once, before sign-in)
+void loadOnboarding();
+// the native splash fades into the branded one (iOS; Android always cuts)
+SplashScreen.setOptions({ duration: 250, fade: true });
+
+/** The phone's branded splash stays at least this long, so it reads as a screen rather than a flicker. */
+const BRAND_SPLASH_MIN_MS = 1200;
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -75,21 +84,31 @@ export default function RootLayout() {
  * that need one open the sign-in pop-up (see store/auth-gate.ts). There is no
  * separate login page on the web.
  *
- * While the saved session is being restored the splash screen stays up, so
- * nothing renders here.
+ * While the saved session is being restored the phone shows the branded
+ * splash (BrandSplash) and the website keeps the native splash up.
  */
 function RootNavigator() {
   const { status } = useSession();
   const config = useAppConfig();
+  const onboarding = useOnboarding();
   const { isDesktop } = useLayout();
-  const ready = status !== 'loading' && config.ready;
+  const ready = status !== 'loading' && config.ready && onboarding.ready;
   const signedIn = status === 'signed-in';
+  const [splashShown, setSplashShown] = useState(IS_WEB);
 
+  // phone: the branded splash (which hides the native one) shows for a moment at least
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => {});
+    if (IS_WEB) return;
+    const timer = setTimeout(() => setSplashShown(true), BRAND_SPLASH_MIN_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  // website: no branded splash — hide the native one once ready
+  useEffect(() => {
+    if (IS_WEB && ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
 
-  if (!ready) return null;
+  if (!ready || !splashShown) return IS_WEB ? null : <BrandSplash />;
 
   return (
     <>
@@ -98,8 +117,12 @@ function RootNavigator() {
       <RouteTitle />
       {isDesktop && <DesktopHeader />}
       <View style={{ flex: 1 }}>
-      {/* The app opens on the first screen here that's allowed, so login / (tabs) must come first. */}
+      {/* The app opens on the first screen here that's allowed, so welcome / login / (tabs) must come first. */}
       <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Protected guard={!signedIn && !IS_WEB && !onboarding.seen}>
+          <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
+        </Stack.Protected>
+
         <Stack.Protected guard={!signedIn && !IS_WEB}>
           <Stack.Screen name="login" options={{ animation: 'fade' }} />
         </Stack.Protected>
@@ -123,6 +146,8 @@ function RootNavigator() {
         {/* static pages, open signed in or out — kept last so they're never the starting screen */}
         <Stack.Screen name="help" />
         <Stack.Screen name="returns" />
+        <Stack.Screen name="shipping" />
+        <Stack.Screen name="delete-account" />
         <Stack.Screen name="legal" />
         <Stack.Screen name="about" />
       </Stack>

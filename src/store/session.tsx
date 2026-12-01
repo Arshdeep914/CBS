@@ -5,8 +5,7 @@ import { onSessionExpired } from '@/api/client';
 import { toast } from '@/components/ui/toast';
 import { pushActions } from '@/lib/push-token';
 import { clearSession, loadSession, saveSession } from '@/lib/session-storage';
-import { shop } from '@/services';
-import type { UserProfile } from '@/services/types';
+import type { SignInResult, UserProfile } from '@/services/types';
 import { addressActions } from '@/store/addresses';
 import { cartActions } from '@/store/cart';
 import { countsActions } from '@/store/counts';
@@ -20,7 +19,8 @@ export type SessionStatus = 'loading' | 'signed-out' | 'signed-in';
 type SessionContextValue = {
   status: SessionStatus;
   user: UserProfile | null;
-  signIn: (email: string, password: string) => Promise<void>;
+  /** Stores the session returned by OTP verification and loads the account. */
+  signIn: (result: SignInResult) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -85,8 +85,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  async function signIn(email: string, password: string) {
-    const result = await shop.auth.signIn(email, password);
+  async function signIn(result: SignInResult) {
     await saveSession({ jwt: result.jwt, pksoftToken: result.pksoftToken, user: result.user });
     setUser(result.user);
     setStatus('signed-in');

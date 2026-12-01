@@ -251,3 +251,38 @@ export type ApiLogin = {
 };
 
 export type ApiOtpToken = { token: string };
+
+/** Mobile sign-in message codes (see MESSAGE_CODE for the shared ones). */
+export const MOBILE_SIGN_IN_CODE = {
+  /** No account has this number: ask for a name, then call Register. Not an error. */
+  CUSTOMER_NOT_FOUND: 167,
+  /** Wait before asking again; `data.resendAfterSeconds`. */
+  TOO_MANY_REQUESTS: 165,
+  /** Wrong / expired / used-up OTP. */
+  OTP_INVALID: 164,
+  /** Start again from the mobile number. */
+  RESTART: 105,
+} as const;
+
+/** RequestOtp / Register success: the OTP went out on WhatsApp. */
+export type ApiOtpSent = {
+  token: string;
+  maskedMobileNo: string;
+  isNewCustomer: boolean;
+  customerName: string | null;
+  expiresInSeconds: number;
+  resendAfterSeconds: number;
+};
+
+/** VerifyOtp success: the same session as Customer/auth, plus the customer card. */
+export type ApiMobileSession = ApiLogin & {
+  isNewCustomer: boolean;
+  customer?: {
+    userId: string;
+    userName: string;
+    name: string | null;
+    emailId: string | null;
+    mobileNo: string;
+    subFirmName: string | null;
+  };
+};

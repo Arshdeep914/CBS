@@ -1,9 +1,12 @@
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInLeft, FadeInRight } from 'react-native-reanimated';
 
-import { errorMessage } from '@/api/client';
+import { ApiError, errorMessage } from '@/api/client';
+import { MOBILE_SIGN_IN_CODE } from '@/api/types';
+import { OtpInput } from '@/components/auth/otp-input';
+import { formatMobile, PhoneField } from '@/components/auth/phone-field';
 import { Button } from '@/components/ui/button';
 import { Icon, Icons } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
@@ -13,76 +16,121 @@ import { Env } from '@/config/env';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { shop } from '@/services';
+import type { OtpSent } from '@/services/types';
 import { useSession } from '@/store/session';
 
 /**
- * Sign in, create account (with OTP), forgot / reset password: one component
- * shared by the phone's login screen and the website's sign-in pop-up.
+ * Sign in or sign up with a mobile number and an OTP — one component shared by
+ * the phone's login screen and the website's sign-in pop-up.
+ *
+ *   mobile number → RequestOtp ─┬─ OTP sent ───────────────────────┐
+ *                               └─ no account → name (+ email) → Register → OTP → VerifyOtp → signed in
+ *
  * Signing in updates the session; whoever shows this reacts to that.
  */
-export type AuthFormMode = 'signin' | 'register' | 'verify' | 'forgot' | 'reset' | 'emailed';
+type Step = 'mobile' | 'details' | 'otp';
+const STEP_ORDER: Step[] = ['mobile', 'details', 'otp'];
 
-/** Minimum length for a sign-up password, as on the storefront. */
-const MIN_SIGNUP_PASSWORD = 6;
-
+const OTP_LENGTH = 6;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_NAME = 100;
+const MAX_EMAIL = 150;
 
-/** The backend's password policy, checked here so we fail fast. */
-function passwordProblem(password: string) {
-  if (password.length < 8) return 'Use at least 8 characters.';
-  if (!/[a-z]/.test(password)) return 'Include a lowercase letter.';
-  if (!/[A-Z]/.test(password)) return 'Include an uppercase letter.';
-  if (!/\d/.test(password)) return 'Include a number.';
-  if (!/[@$!%*?&]/.test(password)) return 'Include a special character (@$!%*?&).';
-  return null;
+/** "+91 98765-43210", "098765 43210" → "9876543210" (the backend accepts the same forms). */
+function normaliseMobile(input: string) {
+  let digits = input.replace(/\D/g, '');
+  if (digits.length > 10 && digits.startsWith('91')) digits = digits.slice(2);
+  if (digits.length > 10 && digits.startsWith('0')) digits = digits.slice(1);
+  return digits;
 }
 
-const TITLES: Record<AuthFormMode, { title: string; subtitle: string }> = {
-  signin: { title: 'Welcome back', subtitle: 'Sign in to shop, track orders and check out faster.' },
-  register: { title: 'Create your account', subtitle: 'Choose a password, then verify your email with a 6-digit code.' },
-  verify: { title: 'Verify your email', subtitle: 'Enter the 6-digit code we just emailed you to finish signing up.' },
-  forgot: { title: 'Reset your password', subtitle: 'Choose a new password — we’ll verify it’s you by email.' },
-  reset: { title: 'Enter the code', subtitle: 'We’ve emailed you a 6-digit code to confirm the change.' },
-  emailed: { title: 'Check your inbox', subtitle: '' },
-};
+const isValidMobile = (mobile: string) => /^[6-9]\d{9}$/.test(mobile);
+
+/** Seconds the backend asks us to wait before another OTP (code 165), if it said. */
+function resendWait(err: unknown) {
+  if (!(err instanceof ApiError) || err.messageCode !== MOBILE_SIGN_IN_CODE.TOO_MANY_REQUESTS) return null;
+  const seconds = (err.data as { resendAfterSeconds?: number } | null)?.resendAfterSeconds;
+  return typeof seconds === 'number' && seconds > 0 ? seconds : null;
+}
+
+/** 75 → "01:15". */
+function clock(total: number) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
+}
 
 type AuthFormsProps = {
+  /** Only changes the wording: both start from the mobile number. */
   initialMode?: 'signin' | 'register';
   /** Why sign-in is being asked for, e.g. "Sign in to add items to your cart". */
   reason?: string | null;
   /** Called before navigating away (e.g. to the Terms page), so a pop-up can close. */
   onLeave?: () => void;
+  /** Focus the mobile number straight away (the phone's landing screen leaves the keyboard closed). */
+  autoFocus?: boolean;
+  /** The "safe & secure" line under the first step's button. */
+  showReassurance?: boolean;
 };
 
-export function AuthForms({ initialMode = 'signin', reason, onLeave }: AuthFormsProps) {
+export function AuthForms({ initialMode = 'signin', reason, onLeave, autoFocus = true, showReassurance = true }: AuthFormsProps) {
   const theme = useTheme();
   const { signIn } = useSession();
-  const passwordRef = useRef<TextInput>(null);
+  const emailRef = useRef<TextInput>(null);
 
-  const [mode, setMode] = useState<AuthFormMode>(initialMode);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
+  const [step, setStep] = useState<Step>('mobile');
+  /** Which way the last step change went, for the slide direction. */
+  const [forward, setForward] = useState(true);
+  /** Digits only, as typed. */
+  const [mobileInput, setMobileInput] = useState('');
+  /** The normalised number every step sends (the OTP is tied to it). */
   const [mobile, setMobile] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
-  const [token, setToken] = useState('');
+  const [sent, setSent] = useState<OtpSent | null>(null);
+  /** Resend: same endpoint again — RequestOtp, or Register for a new customer. */
+  const [isSignUp, setIsSignUp] = useState(false);
+  const [resendAt, setResendAt] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
+  const [shakeKey, setShakeKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
-  function go(next: AuthFormMode) {
-    setError(null);
-    setOtp('');
-    setMode(next);
+  const resendIn = Math.max(0, Math.ceil((resendAt - now) / 1000));
+  const mobileValid = isValidMobile(mobileInput);
+  const mobileHint =
+    mobileInput.length === 10 && !mobileValid ? 'Indian mobile numbers start with 6, 7, 8 or 9.' : null;
+
+  // tick once a second while a countdown is running
+  useEffect(() => {
+    if (resendAt <= Date.now()) return;
+    const timer = setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      if (t >= resendAt) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendAt]);
+
+  function waitFor(seconds: number) {
+    const t = Date.now();
+    setNow(t);
+    setResendAt(t + seconds * 1000);
   }
 
-  /** Opens a form that sets a new password, without carrying over what was typed elsewhere. */
-  function startFresh(next: 'register' | 'forgot') {
-    setPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    go(next);
+  function go(next: Step) {
+    setError(null);
+    setOtp('');
+    setForward(STEP_ORDER.indexOf(next) >= STEP_ORDER.indexOf(step));
+    setStep(next);
+  }
+
+  function otpSent(result: OtpSent, signUp: boolean) {
+    setSent(result);
+    setIsSignUp(signUp && result.isNewCustomer);
+    waitFor(result.resendAfterSeconds);
+    toast.show(`OTP sent to ${result.maskedMobile || `+91 ${formatMobile(mobile)}`}`, 'success');
+    go('otp');
   }
 
   async function attempt(action: () => Promise<void>, fallback: string) {
@@ -91,337 +139,372 @@ export function AuthForms({ initialMode = 'signin', reason, onLeave }: AuthForms
     try {
       await action();
     } catch (err) {
+      const wait = resendWait(err);
+      if (wait) waitFor(wait);
       setError(errorMessage(err, fallback));
     } finally {
       setSubmitting(false);
     }
   }
 
-  function handleSignIn() {
-    if (!EMAIL.test(email.trim())) return setError('Enter a valid email address.');
-    if (!password) return setError('Enter your password.');
-    // the session change sends the user into the app
-    void attempt(() => signIn(email.trim(), password), 'Sign-in failed. Please check your details.');
+  /* --------------------------- step 1: mobile --------------------------- */
+
+  function changeMobile(raw: string) {
+    setMobileInput(normaliseMobile(raw).slice(0, 10));
+    if (error) setError(null);
   }
 
-  function handleRegister() {
-    if (!name.trim()) return setError('Enter your name.');
-    if (!EMAIL.test(email.trim())) return setError('Enter a valid email address.');
-    if (!/^\d{10}$/.test(mobile)) return setError('Enter a valid 10-digit mobile number.');
-    if (password.length < MIN_SIGNUP_PASSWORD) return setError(`Use at least ${MIN_SIGNUP_PASSWORD} characters for your password.`);
-    if (password !== confirmPassword) return setError('Those passwords don’t match.');
+  function handleMobile() {
+    if (!mobileValid) return setError('Enter a valid 10-digit mobile number.');
+    const number = mobileInput;
     void attempt(async () => {
-      const result = await shop.auth.register({
-        name: name.trim(),
-        email: email.trim(),
-        mobile,
-        password,
-        confirmPassword,
-      });
-      setToken(result.token);
-      toast.show(result.message || 'We’ve sent you a verification code.', 'success');
-      go('verify');
-    }, 'Registration failed. Please try again.');
-  }
-
-  function handleVerify() {
-    if (!/^\d{6}$/.test(otp)) return setError('Enter the full 6-digit code.');
-    void attempt(async () => {
-      await shop.auth.verifyRegistration(email.trim(), otp, token);
-      // verified: sign straight in with the password they just chose
-      try {
-        await signIn(email.trim(), password);
-        toast.show('Account created — welcome to TheBartanwala!', 'success');
-      } catch {
-        // the account exists; only the automatic sign-in failed
-        toast.show('Your account is ready. Please sign in to continue.', 'info');
-        go('signin');
+      setMobile(number);
+      const result = await shop.auth.requestOtp(number);
+      if ('notFound' in result) {
+        setMobile(result.mobile);
+        go('details');
+        return;
       }
-    }, 'That code didn’t work. Please try again.');
+      otpSent(result, false);
+    }, 'The OTP could not be sent. Please try again.');
   }
 
-  function handleForgot() {
-    if (!EMAIL.test(email.trim())) return setError('Enter the email address on your account.');
-    const problem = passwordProblem(newPassword);
-    if (problem) return setError(problem);
-    if (newPassword !== confirmPassword) return setError('Those passwords don’t match.');
+  /* ------------------------- step 2: new customer ------------------------- */
+
+  function handleDetails() {
+    const cleanName = name.trim().replace(/\s+/g, ' ');
+    const cleanEmail = email.trim();
+    if (!cleanName) return setError('Please enter your name.');
+    if (cleanName.length > MAX_NAME) return setError(`Name cannot be more than ${MAX_NAME} characters.`);
+    if (cleanEmail && (!EMAIL.test(cleanEmail) || cleanEmail.length > MAX_EMAIL)) return setError('Please enter a valid email address.');
     void attempt(async () => {
-      const result = await shop.auth.requestPasswordReset(email.trim(), newPassword);
-      if (!result.otpSent) return go('emailed');
-      setToken(result.token);
-      toast.show(result.message || 'We’ve sent you a verification code.', 'success');
-      go('reset');
-    }, 'Couldn’t start the password reset.');
+      const result = await shop.auth.register({ mobile, name: cleanName, email: cleanEmail || undefined });
+      otpSent(result, true);
+    }, 'The OTP could not be sent. Please try again.');
   }
 
-  function handleReset() {
-    if (!/^\d{6}$/.test(otp)) return setError('Enter the full 6-digit code.');
+  /* ----------------------------- step 3: OTP ----------------------------- */
+
+  function handleResend() {
+    if (resendIn > 0 || submitting) return;
     void attempt(async () => {
-      await shop.auth.confirmPasswordReset(email.trim(), otp, newPassword, token);
-      toast.show('Password updated — you can sign in now.', 'success');
-      setPassword('');
-      go('signin');
-    }, 'That code didn’t work. Please try again.');
+      const result = isSignUp
+        ? await shop.auth.register({ mobile, name: name.trim().replace(/\s+/g, ' '), email: email.trim() || undefined })
+        : await shop.auth.requestOtp(mobile);
+      if ('notFound' in result) {
+        // the account disappeared in the meantime: ask for the details again
+        go('details');
+        return;
+      }
+      otpSent(result, isSignUp);
+    }, 'The OTP could not be sent. Please try again.');
   }
 
-  const { title, subtitle } = TITLES[mode];
+  function handleVerify(code = otp) {
+    if (code.length !== OTP_LENGTH) {
+      setShakeKey((k) => k + 1);
+      return setError('Enter the 6-digit OTP we sent you.');
+    }
+    if (!sent) return go('mobile');
+    setSubmitting(true);
+    setError(null);
+    shop.auth
+      .verifyOtp({ mobile, token: sent.token, otp: code })
+      .then(async (result) => {
+        // the session change sends the customer on (closes the pop-up / opens the app)
+        await signIn(result);
+        const first = result.user.name.split(/\s+/)[0];
+        toast.show(
+          result.isNewCustomer ? 'Account created — welcome to TheBartanwala!' : `Welcome back${first ? `, ${first}` : ''}!`,
+          'success',
+        );
+      })
+      .catch((err) => {
+        const code = err instanceof ApiError ? err.messageCode : 0;
+        // 105: details changed / lost, 126: email taken since Register — start over
+        if (code === MOBILE_SIGN_IN_CODE.RESTART || code === 126) {
+          setOtp('');
+          setSent(null);
+          setForward(false);
+          setStep('mobile');
+        } else {
+          setOtp('');
+          setShakeKey((k) => k + 1);
+        }
+        setError(errorMessage(err, 'That OTP didn’t work. Please try again.'));
+      })
+      .finally(() => setSubmitting(false));
+  }
+
+  function changeOtp(code: string) {
+    setOtp(code);
+    if (error) setError(null);
+    // all digits in (typed, pasted or autofilled) → verify straight away
+    if (code.length === OTP_LENGTH && code !== otp && !submitting) handleVerify(code);
+  }
+
+  function changeNumber() {
+    setSent(null);
+    setResendAt(0);
+    go('mobile');
+  }
 
   function openLegal(tab?: 'privacy') {
     onLeave?.();
     router.push(tab ? { pathname: '/legal', params: { tab } } : '/legal');
   }
 
+  const sentTo = sent?.maskedMobile ? `+91 ${sent.maskedMobile}` : `+91 ${formatMobile(mobile)}`;
+  const retryLabel = resendIn > 0 && error ? `Try Again in ${clock(resendIn)}` : null;
+
   return (
-    <Animated.View key={mode} entering={FadeIn.duration(220)} style={styles.body}>
-      <View style={styles.heading}>
-        {mode !== 'signin' && (
+    <Animated.View
+      key={step}
+      entering={(forward ? FadeInRight : FadeInLeft).duration(260)}
+      style={styles.body}>
+      {/* --------------------------------- header --------------------------------- */}
+      <View style={styles.header}>
+        {step !== 'mobile' && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Back to sign in"
-            hitSlop={10}
-            onPress={() => go('signin')}
-            style={styles.back}>
-            <Icon name={Icons.back} color={theme.textSecondary} size={14} weight="semibold" />
-            <AppText variant="captionStrong" color="textSecondary">
-              Back to sign in
-            </AppText>
+            accessibilityLabel="Back"
+            hitSlop={8}
+            onPress={changeNumber}
+            style={({ pressed }) => [
+              styles.backButton,
+              { borderColor: theme.border, backgroundColor: pressed ? theme.surfaceMuted : theme.surface },
+            ]}>
+            <Icon name={Icons.back} color={theme.text} size={18} weight="semibold" />
           </Pressable>
         )}
-        <AppText variant="display">{title}</AppText>
-        {!!subtitle && <AppText color="textSecondary">{subtitle}</AppText>}
+
+        {!!reason && step === 'mobile' && (
+          <View style={[styles.reason, { backgroundColor: theme.primarySoft }]}>
+            <Icon name={Icons.lock} color={theme.primary} size={13} />
+            <AppText variant="captionStrong" color="primary">
+              {reason}
+            </AppText>
+          </View>
+        )}
+
+        {step === 'mobile' && (
+          <>
+            <AppText style={[styles.title, { color: theme.text }]}>
+              {initialMode === 'register' ? 'Create Your Account' : 'Sign In / Sign Up'}
+            </AppText>
+            <AppText color="textSecondary" style={styles.subtitle}>
+              Enter your mobile number and we’ll send you a one-time password (OTP).
+            </AppText>
+          </>
+        )}
+
+        {step === 'details' && (
+          <>
+            <AppText style={[styles.title, { color: theme.text }]}>Create Your Account</AppText>
+            <AppText color="textSecondary" style={styles.subtitle}>
+              You’re new here! Signing up with{' '}
+              <AppText variant="bodyStrong" style={styles.subtitle}>
+                +91 {formatMobile(mobile)}
+              </AppText>
+            </AppText>
+          </>
+        )}
+
+        {step === 'otp' && (
+          <>
+            <AppText style={[styles.title, { color: theme.text }]}>
+              {sent?.customerName ? `Welcome Back, ${sent.customerName.split(/\s+/)[0]}` : 'Verify Your Number'}
+            </AppText>
+            <AppText color="textSecondary" style={styles.subtitle}>
+              Enter the 6-digit OTP sent to{' '}
+              <AppText variant="bodyStrong" style={styles.subtitle}>
+                {sentTo}
+              </AppText>
+              {'  '}
+              <AppText variant="bodyStrong" color="primary" style={styles.subtitle} onPress={changeNumber}>
+                Change
+              </AppText>
+            </AppText>
+          </>
+        )}
       </View>
 
-      {!!reason && mode === initialMode && (
-        <View style={[styles.reason, { backgroundColor: theme.primarySoft }]}>
-          <Icon name={Icons.lock} color={theme.primary} size={16} />
-          <AppText variant="captionStrong" color="primary" style={styles.flex}>
-            {reason}
-          </AppText>
-        </View>
-      )}
-
-      {Env.offline && mode === 'signin' && (
-        <View style={[styles.notice, { backgroundColor: theme.warningSoft, borderColor: theme.warningSoft }]}>
-          <Icon name={Icons.info} color={theme.warning} size={18} />
+      {Env.offline && step === 'mobile' && (
+        <View style={[styles.notice, { backgroundColor: theme.warningSoft }]}>
+          <Icon name={Icons.info} color={theme.warning} size={16} />
           <AppText variant="caption" color="warning" style={styles.flex}>
-            Offline demo (no API URL set) — any email and password will sign you in.
+            Offline demo — any number and any 6-digit code will sign you in.
           </AppText>
         </View>
       )}
 
-      <View style={styles.form}>
-        {mode === 'signin' && (
-          <>
-            <EmailField value={email} onChange={setEmail} onSubmit={() => passwordRef.current?.focus()} />
-            <TextField
-              ref={passwordRef}
-              label="Password"
-              icon={Icons.lock}
-              placeholder="Your password"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete="current-password"
-              textContentType="password"
-              returnKeyType="go"
-              onSubmitEditing={handleSignIn}
+      {/* ---------------------------------- form ---------------------------------- */}
+      {step === 'mobile' && (
+        <View style={styles.form}>
+          <View style={styles.fieldGroup}>
+            <PhoneField
+              value={mobileInput}
+              onChangeText={changeMobile}
+              onSubmitEditing={handleMobile}
+              valid={mobileValid}
+              invalid={!!error || !!mobileHint}
+              autoFocus={autoFocus}
             />
-            <Pressable onPress={() => startFresh('forgot')} hitSlop={8} style={styles.link}>
-              <AppText variant="captionStrong" color="primary">
-                Forgot password?
-              </AppText>
-            </Pressable>
-            <ErrorLine error={error} />
-            <Button title="Sign in" onPress={handleSignIn} loading={submitting} />
-          </>
-        )}
+            <ErrorLine error={error ?? mobileHint} />
+            <Terms onOpen={openLegal} />
+          </View>
+          <Button
+            title={retryLabel ?? 'Get OTP'}
+            onPress={handleMobile}
+            loading={submitting}
+            disabled={!mobileValid || !!retryLabel}
+          />
+          {showReassurance && <Reassurance />}
+        </View>
+      )}
 
-        {mode === 'register' && (
-          <>
+      {step === 'details' && (
+        <View style={styles.form}>
+          <TextField
+            label="Full Name"
+            labelIcon={Icons.person}
+            placeholder="Enter your full name"
+            value={name}
+            onChangeText={(v) => {
+              setName(v);
+              if (error) setError(null);
+            }}
+            maxLength={MAX_NAME}
+            autoComplete="name"
+            textContentType="name"
+            autoCapitalize="words"
+            autoFocus
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => emailRef.current?.focus()}
+          />
+          <View style={styles.fieldGroup}>
             <TextField
-              label="Full name"
-              icon={Icons.person}
-              placeholder="Your name"
-              value={name}
-              onChangeText={setName}
-              autoComplete="name"
-              textContentType="name"
-            />
-            <EmailField value={email} onChange={setEmail} />
-            <TextField
-              label="Mobile number"
-              icon={Icons.call}
-              placeholder="10-digit number"
-              value={mobile}
-              onChangeText={(v) => setMobile(v.replace(/\D/g, '').slice(0, 10))}
-              keyboardType="number-pad"
-              autoComplete="tel"
-              textContentType="telephoneNumber"
-            />
-            <TextField
-              label="Password"
-              icon={Icons.lock}
-              placeholder={`At least ${MIN_SIGNUP_PASSWORD} characters`}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete="new-password"
-              textContentType="newPassword"
-            />
-            <TextField
-              label="Confirm password"
-              icon={Icons.lock}
-              placeholder="Type it once more"
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              secureTextEntry
-              autoComplete="new-password"
-              returnKeyType="go"
-              onSubmitEditing={handleRegister}
-            />
-            <ErrorLine error={error} />
-            <Button title="Create account" onPress={handleRegister} loading={submitting} />
-            <AppText variant="caption" color="textMuted" style={styles.center}>
-              By creating an account you agree to our{' '}
-              <AppText variant="captionStrong" color="primary" onPress={() => openLegal()}>
-                Terms
-              </AppText>{' '}
-              and{' '}
-              <AppText
-                variant="captionStrong"
-                color="primary"
-                onPress={() => openLegal('privacy')}>
-                Privacy policy
-              </AppText>
-              .
-            </AppText>
-          </>
-        )}
-
-        {(mode === 'verify' || mode === 'reset') && (
-          <>
-            <AppText color="textSecondary">
-              Code sent to <AppText variant="bodyStrong">{email.trim()}</AppText>
-            </AppText>
-            <TextField
-              label="6-digit code"
-              icon={Icons.shield}
-              placeholder="••••••"
-              value={otp}
-              onChangeText={(v) => setOtp(v.replace(/\D/g, '').slice(0, 6))}
-              keyboardType="number-pad"
-              autoComplete="one-time-code"
-              textContentType="oneTimeCode"
-              returnKeyType="go"
-              onSubmitEditing={mode === 'verify' ? handleVerify : handleReset}
-            />
-            <ErrorLine error={error} />
-            <Button
-              title={mode === 'verify' ? 'Verify & sign in' : 'Update password'}
-              onPress={mode === 'verify' ? handleVerify : handleReset}
-              loading={submitting}
-            />
-            {mode === 'verify' && (
-              <Button title="Resend code" variant="ghost" onPress={handleRegister} disabled={submitting} />
-            )}
-          </>
-        )}
-
-        {mode === 'forgot' && (
-          <>
-            <EmailField value={email} onChange={setEmail} />
-            <TextField
-              label="New password"
-              icon={Icons.lock}
-              placeholder="At least 8 characters"
-              value={newPassword}
-              onChangeText={setNewPassword}
-              secureTextEntry
-              autoComplete="new-password"
-              textContentType="newPassword"
-            />
-            <TextField
-              label="Confirm new password"
-              icon={Icons.lock}
-              placeholder="Type it once more"
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              secureTextEntry
-              autoComplete="new-password"
-              returnKeyType="go"
-              onSubmitEditing={handleForgot}
-            />
-            <AppText variant="caption" color="textMuted">
-              Use 8+ characters with upper and lowercase letters, a number and a symbol (@$!%*?&).
-            </AppText>
-            <ErrorLine error={error} />
-            <Button title="Send code" onPress={handleForgot} loading={submitting} />
-          </>
-        )}
-
-        {mode === 'emailed' && (
-          <>
-            <View style={[styles.success, { backgroundColor: theme.successSoft }]}>
-              <Icon name={Icons.mail} color={theme.success} size={28} />
-              <AppText style={styles.center}>
-                We’ve emailed your current password to <AppText variant="bodyStrong">{email.trim()}</AppText>.
-              </AppText>
-            </View>
-            <Button
-              title="Sign in"
-              onPress={() => {
-                setPassword('');
-                go('signin');
+              ref={emailRef}
+              label="Email Address (Optional)"
+              labelIcon={Icons.mail}
+              placeholder="you@example.com"
+              value={email}
+              onChangeText={(v) => {
+                setEmail(v);
+                if (error) setError(null);
               }}
+              maxLength={MAX_EMAIL}
+              autoCapitalize="none"
+              autoComplete="email"
+              autoCorrect={false}
+              keyboardType="email-address"
+              returnKeyType="go"
+              onSubmitEditing={handleDetails}
             />
-          </>
-        )}
-      </View>
+            <ErrorLine error={error} />
+            <Terms onOpen={openLegal} />
+          </View>
+          <Button
+            title={retryLabel ?? 'Get OTP'}
+            onPress={handleDetails}
+            loading={submitting}
+            disabled={!name.trim() || !!retryLabel}
+          />
+        </View>
+      )}
 
-      {mode === 'signin' && (
-        <View style={styles.footer}>
-          <AppText color="textSecondary">New to TheBartanwala?</AppText>
-          <Pressable onPress={() => startFresh('register')} hitSlop={8}>
-            <AppText variant="bodyStrong" color="primary">
-              Create an account
+      {step === 'otp' && sent && (
+        <View style={styles.form}>
+          <View style={styles.fieldGroup}>
+            <OtpInput
+              value={otp}
+              onChange={changeOtp}
+              onSubmit={() => handleVerify()}
+              length={OTP_LENGTH}
+              invalid={!!error}
+              shakeKey={shakeKey}
+            />
+            <ErrorLine error={error} center />
+          </View>
+          <Button
+            title={isSignUp ? 'Verify & Create Account' : 'Verify & Continue'}
+            onPress={() => handleVerify()}
+            loading={submitting}
+            disabled={otp.length !== OTP_LENGTH}
+          />
+          <View style={styles.resend}>
+            {resendIn > 0 ? (
+              <AppText color="textSecondary">
+                Didn’t receive the OTP? Resend in{' '}
+                <AppText variant="bodyStrong" style={styles.tabular}>
+                  {clock(resendIn)}
+                </AppText>
+              </AppText>
+            ) : (
+              <AppText color="textSecondary">
+                Didn’t receive the OTP?{' '}
+                <AppText
+                  variant="bodyStrong"
+                  color={submitting ? 'textMuted' : 'primary'}
+                  accessibilityRole="button"
+                  onPress={submitting ? undefined : handleResend}>
+                  Resend OTP
+                </AppText>
+              </AppText>
+            )}
+            <AppText variant="caption" color="textMuted">
+              The OTP is valid for {Math.max(1, Math.round(sent.expiresInSeconds / 60))} minutes.
             </AppText>
-          </Pressable>
+          </View>
         </View>
       )}
     </Animated.View>
   );
 }
 
-function EmailField({ value, onChange, onSubmit }: { value: string; onChange: (v: string) => void; onSubmit?: () => void }) {
+function Terms({ onOpen }: { onOpen: (tab?: 'privacy') => void }) {
   return (
-    <TextField
-      label="Email address"
-      icon={Icons.mail}
-      placeholder="you@example.com"
-      value={value}
-      onChangeText={onChange}
-      autoCapitalize="none"
-      autoComplete="email"
-      autoCorrect={false}
-      keyboardType="email-address"
-      textContentType="username"
-      returnKeyType={onSubmit ? 'next' : 'done'}
-      submitBehavior={onSubmit ? 'submit' : undefined}
-      onSubmitEditing={onSubmit}
-    />
+    <AppText variant="caption" color="textSecondary" style={styles.terms}>
+      By continuing, you agree to our{' '}
+      <AppText variant="captionStrong" color="primary" accessibilityRole="link" onPress={() => onOpen()}>
+        Terms of Use
+      </AppText>{' '}
+      and{' '}
+      <AppText variant="captionStrong" color="primary" accessibilityRole="link" onPress={() => onOpen('privacy')}>
+        Privacy Policy
+      </AppText>
+      .
+    </AppText>
   );
 }
 
-function ErrorLine({ error }: { error: string | null }) {
+/** Quiet reassurance under the first step's button. */
+function Reassurance() {
+  const theme = useTheme();
+  return (
+    <View style={styles.reassurance}>
+      <View style={[styles.rule, { backgroundColor: theme.border }]} />
+      <View style={styles.reassuranceRow}>
+        <Icon name={Icons.shield} color={theme.success} size={15} />
+        <AppText variant="caption" color="textSecondary">
+          Safe & secure sign-in. We never share your number.
+        </AppText>
+      </View>
+    </View>
+  );
+}
+
+function ErrorLine({ error, center }: { error: string | null; center?: boolean }) {
   const theme = useTheme();
   if (!error) return null;
   return (
-    <View style={[styles.error, { backgroundColor: theme.primarySoft }]}>
-      <Icon name={Icons.alert} color={theme.danger} size={18} />
-      <AppText variant="bodyStrong" color="danger" style={styles.flex}>
+    <Animated.View entering={FadeIn.duration(150)} style={[styles.error, center && styles.errorCenter]}>
+      <Icon name={Icons.alert} color={theme.danger} size={15} />
+      <AppText variant="captionStrong" color="danger" style={!center && styles.flex}>
         {error}
       </AppText>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -429,59 +512,82 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  center: {
-    textAlign: 'center',
-  },
   body: {
     gap: Spacing.four,
   },
-  heading: {
+  header: {
     gap: Spacing.two,
   },
-  back: {
-    flexDirection: 'row',
+  backButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
     alignItems: 'center',
-    gap: 4,
-    marginBottom: Spacing.one,
+    justifyContent: 'center',
+    marginBottom: Spacing.two,
   },
   reason: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
-    padding: Spacing.three - 2,
-    borderRadius: Radius.md,
+    alignSelf: 'flex-start',
+    gap: 6,
+    paddingHorizontal: Spacing.three - 4,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
+    marginBottom: Spacing.one,
+  },
+  title: {
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    fontSize: 15,
+    lineHeight: 22,
   },
   notice: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two + 2,
-    padding: Spacing.three - 2,
-    borderRadius: Radius.md,
-    borderWidth: 1,
+    gap: Spacing.two,
+    padding: Spacing.three - 4,
+    borderRadius: Radius.sm,
   },
   form: {
-    gap: Spacing.three + Spacing.one,
+    gap: Spacing.four,
   },
-  link: {
-    alignSelf: 'flex-end',
-    marginTop: -Spacing.two,
+  fieldGroup: {
+    gap: Spacing.three - 4,
+  },
+  terms: {
+    lineHeight: 18,
   },
   error: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
-    padding: Spacing.three - 2,
-    borderRadius: Radius.md,
+    gap: 6,
   },
-  success: {
-    alignItems: 'center',
-    gap: Spacing.two + 2,
-    padding: Spacing.four,
-    borderRadius: Radius.lg,
+  errorCenter: {
+    justifyContent: 'center',
   },
-  footer: {
+  resend: {
     alignItems: 'center',
-    gap: 4,
-    paddingTop: Spacing.two,
+    gap: Spacing.one + 2,
+  },
+  tabular: {
+    fontVariant: ['tabular-nums'],
+  },
+  reassurance: {
+    gap: Spacing.three,
+  },
+  rule: {
+    height: StyleSheet.hairlineWidth,
+  },
+  reassuranceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
   },
 });

@@ -56,8 +56,10 @@ export function SiteFooter() {
         <Column title="HELP">
           <FooterLink label="Help & FAQs" href="/help" />
           <FooterLink label="Returns & refunds" href="/returns" />
+          <FooterLink label="Shipping & delivery" href="/shipping" />
           <FooterLink label="Terms & privacy" href="/legal" />
           <FooterLink label={`About ${COMPANY.name}`} href="/about" />
+          <FooterLink label="Delete your account" href="/delete-account" />
           {contact.map((line) => (
             <AppText key={line} variant="caption" color={MUTED}>
               {line}

@@ -157,13 +157,27 @@ export type GatewayResult = { paymentId: string; orderId: string; signature: str
 export type UserProfile = {
   code: string;
   name: string;
+  /** Empty for customers who signed up with only a mobile number. */
   email: string;
+  /** 10-digit mobile number (sign-in with OTP). */
+  mobile?: string;
 };
 
 export type SignInResult = {
   jwt: string;
   pksoftToken: string;
   user: UserProfile;
+};
+
+/** A WhatsApp OTP that was just sent. `token` goes back with the code (always the latest one). */
+export type OtpSent = {
+  token: string;
+  maskedMobile: string;
+  isNewCustomer: boolean;
+  customerName: string | null;
+  expiresInSeconds: number;
+  resendAfterSeconds: number;
+  message: string;
 };
 
 /** For the catalogue lists that are cached app-wide: `fresh` skips the cache (pull-to-refresh, retry). */
@@ -182,18 +196,13 @@ export type ShopService = {
     suggestions(query: string, signal?: AbortSignal): Promise<{ id: string; name: string }[]>;
     product(id: string, signal?: AbortSignal): Promise<ProductDetail>;
   };
+  /** Sign in / sign up with a mobile number and a WhatsApp OTP. Refusals throw ApiError. */
   auth: {
-    signIn(email: string, password: string): Promise<SignInResult>;
-    /** Creates the account with the chosen password and emails an OTP; `token` identifies the sign-up. */
-    register(input: { name: string; email: string; mobile: string; password: string; confirmPassword: string }): Promise<{
-      token: string;
-      message: string;
-    }>;
-    /** Confirms the emailed OTP. The account can sign in with its password afterwards. */
-    verifyRegistration(email: string, otp: string, token: string): Promise<void>;
-    /** `otpSent: false` means the password was simply emailed. */
-    requestPasswordReset(email: string, newPassword: string): Promise<{ otpSent: boolean; token: string; message: string }>;
-    confirmPasswordReset(email: string, otp: string, newPassword: string, token: string): Promise<void>;
+    /** Existing customer: OTP sent. Unknown number: `{ notFound: true }` (ask for a name, then `register`). */
+    requestOtp(mobile: string): Promise<OtpSent | { notFound: true; mobile: string }>;
+    /** New customer: sends the OTP; the account is only created by `verifyOtp`. */
+    register(input: { mobile: string; name: string; email?: string }): Promise<OtpSent>;
+    verifyOtp(input: { mobile: string; token: string; otp: string }): Promise<SignInResult & { isNewCustomer: boolean }>;
   };
   cart: {
     fetch(): Promise<Cart>;

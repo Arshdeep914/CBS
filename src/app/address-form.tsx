@@ -40,7 +40,7 @@ function AddressFormScreen() {
 
   const [values, setValues] = useState<AddressInput>(() => ({
     fullName: existing?.fullName ?? user?.name ?? '',
-    mobile: existing?.mobile ?? '',
+    mobile: existing?.mobile ?? user?.mobile ?? '',
     email: existing?.email ?? user?.email ?? '',
     line1: existing?.line1 ?? '',
     line2: existing?.line2 ?? '',

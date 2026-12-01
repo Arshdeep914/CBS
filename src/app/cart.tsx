@@ -87,7 +87,7 @@ function CartScreen() {
         lines: cart.lines,
         addressId: selected.id,
         total: totals.total,
-        prefill: { name: user?.name, email: user?.email, contact: selected.mobile },
+        prefill: { name: user?.name, email: user?.email || undefined, contact: selected.mobile || user?.mobile },
       });
       if (result.status === 'confirmed') return finish(result.orderNo);
       if (result.status === 'payment') {

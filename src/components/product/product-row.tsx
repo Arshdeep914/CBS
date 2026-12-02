@@ -43,7 +43,7 @@ export function ProductRow({ product }: { product: ProductSummary }) {
         )}
       </View>
       <View style={styles.media}>
-        <RemoteImage uri={product.image} width={IMAGE_SIZE} radius={Radius.md} dimmed={product.isOutOfStock} />
+        <RemoteImage uri={product.image} width={IMAGE_SIZE} radius={Radius.md} dimmed={product.isOutOfStock} bordered />
         <View style={styles.add}>
           <AddButton product={product} size="sm" />
         </View>

@@ -1,7 +1,8 @@
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { BrandCard } from '@/components/brand-card';
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
+import { toRows } from '@/components/product/product-grid';
 import { CardListSkeleton } from '@/components/product/skeletons';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
@@ -30,25 +31,33 @@ export default function BrandsScreen() {
         subtitle={brands.data ? plural(brands.data.length, 'brand') : undefined}
         updating={brands.updating}
       />
-      <ScrollView
-        refreshControl={
-          <RefreshControl refreshing={brands.refreshing} onRefresh={brands.refresh} tintColor={theme.primary} colors={[theme.primary]} />
-        }
-        contentContainerStyle={[styles.content, { width: '100%', maxWidth: contentWidth, alignSelf: 'center',  paddingBottom: CART_BAR_SPACE }]}>
-        {brands.loading ? (
-          <CardListSkeleton count={4} height={110} />
-        ) : brands.error ? (
-          <ErrorState message={brands.error} onRetry={brands.reload} />
-        ) : !brands.data?.length ? (
-          <EmptyState icon={Icons.store} title="No brands yet" message="Brands will appear here once listed." />
-        ) : (
-          <View style={[styles.grid, { gap }]}>
-            {brands.data.map((brand) => (
+      {/* a virtualised list: only the rows near the screen are drawn, however many brands there are */}
+      <FlatList
+        data={brands.loading || brands.error ? [] : toRows(brands.data ?? [], columns)}
+        keyExtractor={(row) => row[0].name}
+        renderItem={({ item }) => (
+          <View style={[styles.row, { gap, marginBottom: gap }]}>
+            {item.map((brand) => (
               <BrandCard key={brand.name} brand={brand} width={cardWidth} />
             ))}
           </View>
         )}
-      </ScrollView>
+        ListEmptyComponent={
+          brands.loading ? (
+            <CardListSkeleton count={4} height={110} />
+          ) : brands.error ? (
+            <ErrorState message={brands.error} onRetry={brands.reload} />
+          ) : (
+            <EmptyState icon={Icons.store} title="No brands yet" message="Brands will appear here once listed." />
+          )
+        }
+        initialNumToRender={6}
+        windowSize={7}
+        refreshControl={
+          <RefreshControl refreshing={brands.refreshing} onRefresh={brands.refresh} tintColor={theme.primary} colors={[theme.primary]} />
+        }
+        contentContainerStyle={[styles.content, { width: '100%', maxWidth: contentWidth, alignSelf: 'center', paddingBottom: CART_BAR_SPACE }]}
+      />
       <CartBar />
     </View>
   );
@@ -61,8 +70,7 @@ const styles = StyleSheet.create({
   content: {
     padding: Spacing.three,
   },
-  grid: {
+  row: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
   },
 });

@@ -134,7 +134,7 @@ function OrderCard({ order }: { order: Order }) {
 
       <View style={styles.thumbs}>
         {order.items.slice(0, 4).map((item, index) => (
-          <RemoteImage key={`${item.productCode}-${index}`} uri={item.image} width={52} radius={Radius.sm} />
+          <RemoteImage key={`${item.productCode}-${index}`} uri={item.image} width={52} radius={Radius.sm} bordered />
         ))}
         {order.items.length > 4 && (
           <View style={[styles.more, { backgroundColor: theme.surfaceMuted }]}>

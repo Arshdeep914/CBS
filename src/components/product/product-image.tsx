@@ -11,27 +11,58 @@ type RemoteImageProps = {
   radius?: number;
   style?: StyleProp<ViewStyle>;
   dimmed?: boolean;
-  /** `contain` keeps the whole product visible — better for catalogue shots on white. */
+  /**
+   * `contain` (default) shows the whole image, centred, with white around it —
+   * products are never cropped, whatever their shape. `cover` fills the box and
+   * crops the edges: only for decorative photos such as the Home banners.
+   */
   fit?: 'cover' | 'contain';
+  /** A hairline frame, for small thumbnails that sit on a white surface. */
+  bordered?: boolean;
 };
 
-/** A remote image with a muted placeholder while it loads (or when there's none). */
-export function RemoteImage({ uri, width, height = width, radius = 0, style, dimmed, fit = 'cover' }: RemoteImageProps) {
+/** Breathing room around a contained image, as a share of the box. */
+const INSET = 0.06;
+/**
+ * In a round frame the corners of the box are cut off, so the image is shrunk
+ * to the square that fits inside the circle (side = diameter / √2).
+ */
+const ROUND_INSET = (1 - Math.SQRT1_2) / 2 + 0.02;
+
+/** A remote image (product, category or brand), with a placeholder when there's none. */
+export function RemoteImage({ uri, width, height = width, radius = 0, style, dimmed, fit = 'contain', bordered }: RemoteImageProps) {
   const theme = useTheme();
+  const contain = fit === 'contain';
+  const round = radius >= Math.min(width, height) / 2 - 0.5;
+  const inset = contain && uri ? Math.round(Math.min(width, height) * (round ? ROUND_INSET : INSET)) : 0;
 
   return (
-    <View style={[{ width, height, borderRadius: radius, backgroundColor: theme.surfaceMuted }, styles.clip, style]}>
+    <View
+      style={[
+        {
+          width,
+          height,
+          borderRadius: radius,
+          // white behind a contained image, so the unused space reads as part of the photo
+          backgroundColor: contain ? '#FFFFFF' : theme.surfaceMuted,
+          padding: inset,
+        },
+        bordered && { borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border },
+        styles.clip,
+        style,
+      ]}>
       {uri ? (
         <Image
           source={{ uri }}
           style={[styles.fill, dimmed && styles.dimmed]}
           contentFit={fit}
+          contentPosition="center"
           transition={150}
           recyclingKey={uri}
           cachePolicy="memory-disk"
         />
       ) : (
-        <View style={styles.empty}>
+        <View style={[styles.empty, { backgroundColor: theme.surfaceMuted }]}>
           <Icon name={Icons.box} color={theme.textMuted} size={Math.min(28, width / 3)} />
         </View>
       )}
@@ -44,8 +75,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   fill: {
-    width: '100%',
-    height: '100%',
+    flex: 1,
+    alignSelf: 'stretch',
   },
   dimmed: {
     opacity: 0.45,

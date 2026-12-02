@@ -26,7 +26,7 @@ export function CategoryTile({ label, uri, tint, width, onPress }: CategoryTileP
       onPress={onPress}
       style={({ pressed }) => [styles.tile, { width }, pressed && styles.pressed]}>
       <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: tint }]}>
-        <RemoteImage uri={uri} width={size - 8} radius={(size - 8) / 2} fit="cover" />
+        <RemoteImage uri={uri} width={size - 8} radius={(size - 8) / 2} />
       </View>
       <AppText variant="caption" numberOfLines={2} style={styles.label}>
         {label}

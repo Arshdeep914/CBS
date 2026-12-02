@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
 import { CategoryTile, TILE_TINTS } from '@/components/home/category-tile';
+import { toRows } from '@/components/product/product-grid';
 import { TileGridSkeleton } from '@/components/product/skeletons';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
@@ -33,7 +34,37 @@ export default function CategoriesScreen() {
         updating={categories.updating}
         right={<HeaderButton icon={Icons.search} label="Search" onPress={() => router.push('/search')} />}
       />
-      <ScrollView
+      {/* a virtualised list: only the rows near the screen are drawn */}
+      <FlatList
+        data={categories.loading || categories.error ? [] : toRows(categories.data ?? [], columns)}
+        keyExtractor={(row) => row[0].code}
+        renderItem={({ item, index: rowIndex }) => (
+          <View style={styles.row}>
+            {item.map((category, i) => (
+              <CategoryTile
+                key={category.code}
+                label={category.name}
+                uri={category.image}
+                tint={TILE_TINTS[(rowIndex * columns + i) % TILE_TINTS.length]}
+                width={tileWidth}
+                onPress={() =>
+                  router.push({ pathname: '/category/[id]', params: { id: category.code, name: category.name } })
+                }
+              />
+            ))}
+          </View>
+        )}
+        ListEmptyComponent={
+          categories.loading ? (
+            <TileGridSkeleton tileWidth={tileWidth} count={12} />
+          ) : categories.error ? (
+            <ErrorState message={categories.error} onRetry={categories.reload} />
+          ) : (
+            <EmptyState icon={Icons.categories} title="No categories yet" message="Check back soon." />
+          )
+        }
+        initialNumToRender={6}
+        windowSize={7}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -43,30 +74,8 @@ export default function CategoriesScreen() {
             colors={[theme.primary]}
           />
         }
-        contentContainerStyle={[styles.content, { width: '100%', maxWidth: contentWidth, alignSelf: 'center',  paddingBottom: itemCount > 0 ? CART_BAR_SPACE : Spacing.four }]}>
-        {categories.loading ? (
-          <TileGridSkeleton tileWidth={tileWidth} count={12} />
-        ) : categories.error ? (
-          <ErrorState message={categories.error} onRetry={categories.reload} />
-        ) : !categories.data?.length ? (
-          <EmptyState icon={Icons.categories} title="No categories yet" message="Check back soon." />
-        ) : (
-          <View style={styles.grid}>
-            {categories.data.map((category, index) => (
-              <CategoryTile
-                key={category.code}
-                label={category.name}
-                uri={category.image}
-                tint={TILE_TINTS[index % TILE_TINTS.length]}
-                width={tileWidth}
-                onPress={() =>
-                  router.push({ pathname: '/category/[id]', params: { id: category.code, name: category.name } })
-                }
-              />
-            ))}
-          </View>
-        )}
-      </ScrollView>
+        contentContainerStyle={[styles.content, { width: '100%', maxWidth: contentWidth, alignSelf: 'center', paddingBottom: itemCount > 0 ? CART_BAR_SPACE : Spacing.four }]}
+      />
       <CartBar aboveTabBar />
     </View>
   );
@@ -79,10 +88,9 @@ const styles = StyleSheet.create({
   content: {
     paddingTop: Spacing.four,
   },
-  grid: {
+  row: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    rowGap: Spacing.four,
     paddingHorizontal: Spacing.three,
+    marginBottom: Spacing.four,
   },
 });

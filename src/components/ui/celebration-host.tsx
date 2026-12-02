@@ -1,5 +1,5 @@
 import { Component, type ComponentType, type ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, UIManager } from 'react-native';
 import type { LottieViewProps } from 'lottie-react-native';
 
 import { celebrationDone, useCelebration } from '@/store/celebration';
@@ -7,15 +7,28 @@ import { celebrationDone, useCelebration } from '@/store/celebration';
 const CONFETTI = require('@/assets/animations/confetti.json');
 
 /**
- * Loaded defensively: an app build made before lottie-react-native was added
- * has no native view for it — then there's simply no confetti instead of a crash.
+ * Only when the installed app build really contains Lottie's native view.
+ * A build made before lottie-react-native was added has the JavaScript but not
+ * the native view, and rendering it would crash on the native side (where a
+ * JS error boundary can't catch it) — so ask the native registry first, and
+ * otherwise simply show no confetti.
  */
+function hasNativeLottie() {
+  try {
+    return UIManager.hasViewManagerConfig('LottieAnimationView');
+  } catch {
+    return false;
+  }
+}
+
 let LottieView: ComponentType<LottieViewProps> | null = null;
-try {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports -- deliberate: a static import would crash older app builds
-  LottieView = require('lottie-react-native').default;
-} catch {
-  LottieView = null;
+if (hasNativeLottie()) {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- deliberate: only load it when the native view exists
+    LottieView = require('lottie-react-native').default;
+  } catch {
+    LottieView = null;
+  }
 }
 
 /**

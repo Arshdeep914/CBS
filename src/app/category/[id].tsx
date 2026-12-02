@@ -100,7 +100,7 @@ export default function CategoryScreen() {
                     ]}>
                     {selected && <View style={[styles.railIndicator, { backgroundColor: theme.primary }]} />}
                     <View style={[styles.railImage, { backgroundColor: TILE_TINTS[index % TILE_TINTS.length] }]}>
-                      <RemoteImage uri={item.image} width={44} radius={22} />
+                      <RemoteImage uri={item.image} width={44} radius={22} bordered />
                     </View>
                     <AppText
                       variant={isDesktop ? 'bodyStrong' : 'micro'}

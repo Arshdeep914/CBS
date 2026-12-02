@@ -331,7 +331,7 @@ function CartItem({ line, first }: { line: CartLine; first: boolean }) {
       exiting={REMOVE}
       style={[styles.item, !first && { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
       <Pressable onPress={() => router.push({ pathname: '/product/[id]', params: { id: line.id } })}>
-        <RemoteImage uri={line.image} width={64} radius={Radius.sm} dimmed={line.isOutOfStock} />
+        <RemoteImage uri={line.image} width={64} radius={Radius.sm} dimmed={line.isOutOfStock} bordered />
       </Pressable>
       <View style={styles.flex}>
         <AppText variant="bodyStrong" numberOfLines={2}>

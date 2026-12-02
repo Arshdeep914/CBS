@@ -61,7 +61,7 @@ export function BannerCarousel() {
             accessibilityLabel={banner.title.replace('\n', ' ')}
             onPress={() => router.navigate('/categories')}
             style={[styles.banner, { width, height, backgroundColor: banner.color }]}>
-            <RemoteImage uri={imageUrl(banner.image, isDesktop ? 1200 : 600, isDesktop ? 800 : 400)} width={width * 0.5} height={height} style={styles.image} />
+            <RemoteImage uri={imageUrl(banner.image, isDesktop ? 1200 : 600, isDesktop ? 800 : 400)} width={width * 0.5} height={height} fit="cover" style={styles.image} />
             <View style={[styles.fade, { backgroundColor: banner.color }]} />
             <View style={[styles.copy, isDesktop && styles.copyDesktop]}>
               <AppText variant="overline" color="rgba(255,255,255,0.8)">

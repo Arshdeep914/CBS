@@ -96,7 +96,7 @@ function OrderScreen() {
               so items aren't linked to product pages */}
           {order.items.map((item, index) => (
             <View key={`${item.productCode}-${index}`} style={styles.item}>
-              <RemoteImage uri={item.image} width={56} radius={Radius.sm} />
+              <RemoteImage uri={item.image} width={56} radius={Radius.sm} bordered />
               <View style={styles.flex}>
                 <AppText variant="bodyStrong" numberOfLines={2}>
                   {item.name}

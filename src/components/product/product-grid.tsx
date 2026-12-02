@@ -18,9 +18,10 @@ export function useGridLayout(width?: number, padding: number = Spacing.three, g
 }
 
 /** Splits products into rows for a grid. */
-export function toRows(products: Product[], columns: number) {
-  const rows: Product[][] = [];
-  for (let i = 0; i < products.length; i += columns) rows.push(products.slice(i, i + columns));
+/** Splits a list into rows of `columns` items, for grids drawn as virtualised lists. */
+export function toRows<T>(items: T[], columns: number) {
+  const rows: T[][] = [];
+  for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
   return rows;
 }
 

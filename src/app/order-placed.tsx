@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInUp, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,13 +9,21 @@ import { Icon, Icons } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
 import { MaxFormWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { haptic } from '@/lib/haptics';
 import { HOME_HREF } from '@/lib/routes';
+import { celebrate } from '@/store/celebration';
 import { withSignIn } from '@/components/auth/sign-in-required';
 
 function OrderPlacedScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { orderNo } = useLocalSearchParams<{ orderNo?: string }>();
+
+  // the order went through: a success buzz and confetti (each can be switched off in .env)
+  useEffect(() => {
+    haptic.success();
+    celebrate();
+  }, []);
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background, paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.four }]}>

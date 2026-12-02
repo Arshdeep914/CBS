@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { RemoteImage } from '@/components/product/product-image';
 import { Icon, Icons } from '@/components/ui/icon';
@@ -9,6 +9,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { imageUrl, type ImageKey } from '@/data/images';
 import { useTheme } from '@/hooks/use-theme';
 import { useLayout } from '@/lib/layout';
+import { ScalePressable } from '@/components/ui/scale-pressable';
 
 const HEIGHT = 168;
 
@@ -54,7 +55,7 @@ export function BannerCarousel() {
           setActive(Math.round(event.nativeEvent.contentOffset.x / (width + GAP)))
         }>
         {BANNERS.map((banner) => (
-          <Pressable
+          <ScalePressable scaleTo={0.985}
             key={banner.id}
             accessibilityRole="button"
             accessibilityLabel={banner.title.replace('\n', ' ')}
@@ -76,7 +77,7 @@ export function BannerCarousel() {
                 <Icon name={Icons.chevronRight} color={banner.color} size={10} weight="bold" />
               </View>
             </View>
-          </Pressable>
+          </ScalePressable>
         ))}
       </ScrollView>
       <View style={styles.dots}>

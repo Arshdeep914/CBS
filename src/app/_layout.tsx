@@ -10,6 +10,7 @@ import { BrandSplash } from '@/components/brand-splash';
 import { PortalHost } from '@/components/ui/portal';
 import { DesktopHeader } from '@/components/web/desktop-header';
 import { RouteTitle } from '@/components/web/page-title';
+import { CelebrationHost } from '@/components/ui/celebration-host';
 import { ToastHost } from '@/components/ui/toast';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -69,6 +70,8 @@ export default function RootLayout() {
           {/* website sign-in pop-up (the phone app signs in on its own screen first) */}
           <AuthModal />
           <ToastHost />
+          {/* confetti after signing in and when an order is placed (phone only) */}
+          <CelebrationHost />
         </SessionProvider>
       </ThemeProvider>
     </GestureHandlerRootView>

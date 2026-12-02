@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { errorMessage } from '@/api/client';
 import { Icon, Icons } from '@/components/ui/icon';
@@ -9,6 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 import type { ProductSummary } from '@/services/types';
 import { requireSignIn } from '@/store/auth-gate';
 import { cartActions, useCartPending, useCartQuantity } from '@/store/cart';
+import { ScalePressable } from '@/components/ui/scale-pressable';
 
 type AddButtonProps = {
   product: Pick<ProductSummary, 'id' | 'variationCode' | 'isOutOfStock' | 'name'>;
@@ -43,7 +44,7 @@ export function AddButton({ product, size = 'md', max }: AddButtonProps) {
 
   if (quantity === 0) {
     return (
-      <Pressable
+      <ScalePressable scaleTo={0.92}
         accessibilityRole="button"
         accessibilityLabel={`Add ${product.name} to cart`}
         accessibilityState={{ busy: pending }}
@@ -69,7 +70,7 @@ export function AddButton({ product, size = 'md', max }: AddButtonProps) {
             </View>
           </>
         )}
-      </Pressable>
+      </ScalePressable>
     );
   }
 
@@ -78,7 +79,7 @@ export function AddButton({ product, size = 'md', max }: AddButtonProps) {
   return (
     <View
       style={[styles.base, styles.stepper, dims, styles.shadow, { backgroundColor: theme.primary, borderColor: theme.primary }]}>
-      <Pressable
+      <ScalePressable scaleTo={0.92}
         accessibilityRole="button"
         accessibilityLabel="Decrease quantity"
         hitSlop={6}
@@ -86,7 +87,7 @@ export function AddButton({ product, size = 'md', max }: AddButtonProps) {
         onPress={() => run(() => cartActions.setQty(product.id, quantity - 1), "Couldn't update the quantity.")}
         style={styles.stepButton}>
         <Icon name={quantity === 1 ? Icons.trash : Icons.minus} color={theme.onPrimary} size={size === 'sm' ? 12 : 14} weight="bold" />
-      </Pressable>
+      </ScalePressable>
       {pending ? (
         <ActivityIndicator size="small" color={theme.onPrimary} />
       ) : (
@@ -94,7 +95,7 @@ export function AddButton({ product, size = 'md', max }: AddButtonProps) {
           {quantity}
         </AppText>
       )}
-      <Pressable
+      <ScalePressable scaleTo={0.92}
         accessibilityRole="button"
         accessibilityLabel="Increase quantity"
         hitSlop={6}
@@ -102,7 +103,7 @@ export function AddButton({ product, size = 'md', max }: AddButtonProps) {
         onPress={() => run(() => cartActions.setQty(product.id, quantity + 1), "Couldn't update the quantity.")}
         style={[styles.stepButton, atMax && styles.disabled]}>
         <Icon name={Icons.plus} color={theme.onPrimary} size={size === 'sm' ? 12 : 14} weight="bold" />
-      </Pressable>
+      </ScalePressable>
     </View>
   );
 }

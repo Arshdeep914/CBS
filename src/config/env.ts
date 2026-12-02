@@ -42,6 +42,10 @@ export const Env = {
   pushTokenSync: flag(process.env.EXPO_PUBLIC_PUSH_TOKEN_SYNC, false),
   /** Print every API request and response in the terminal (see src/api/logger.ts). */
   logs: flag(process.env.EXPO_PUBLIC_LOGS, false),
+  /** Vibrate on a wrong OTP and when an order is placed (phone only). */
+  haptics: flag(process.env.EXPO_PUBLIC_HAPTICS, true),
+  /** Lottie confetti after signing in and when an order is placed (phone only). */
+  celebrations: flag(process.env.EXPO_PUBLIC_CELEBRATIONS, true),
 } as const;
 
 if (Env.offline) {

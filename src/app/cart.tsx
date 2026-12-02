@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { errorMessage } from '@/api/client';
@@ -161,20 +162,22 @@ function CartScreen() {
         )}
 
         {/* Items */}
-        <View style={[styles.card, styles.itemsCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Animated.View layout={GLIDE} style={[styles.card, styles.itemsCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           {cart.lines.map((line, index) => (
             <CartItem key={line.id} line={line} first={index === 0} />
           ))}
-          <Pressable onPress={() => router.dismissTo(HOME_HREF)} style={[styles.addMore, { borderTopColor: theme.border }]}>
-            <Icon name={Icons.plus} color={theme.primary} size={14} weight="bold" />
-            <AppText variant="bodyStrong" color="primary">
-              Add more items
-            </AppText>
-          </Pressable>
-        </View>
+          <Animated.View layout={GLIDE}>
+            <Pressable onPress={() => router.dismissTo(HOME_HREF)} style={[styles.addMore, { borderTopColor: theme.border }]}>
+              <Icon name={Icons.plus} color={theme.primary} size={14} weight="bold" />
+              <AppText variant="bodyStrong" color="primary">
+                Add more items
+              </AppText>
+            </Pressable>
+          </Animated.View>
+        </Animated.View>
 
         {/* Delivery */}
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Animated.View layout={GLIDE} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={styles.cardRow}>
             <View style={[styles.iconBox, { backgroundColor: theme.primarySoft }]}>
               <Icon name={Icons.location} color={theme.primary} size={18} />
@@ -209,10 +212,10 @@ function CartScreen() {
               </AppText>
             </Pressable>
           </View>
-        </View>
+        </Animated.View>
 
         {/* Payment */}
-        <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Animated.View layout={GLIDE} style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <AppText variant="subheading">Payment method</AppText>
           <PaymentOption
             icon={Icons.wallet}
@@ -230,12 +233,12 @@ function CartScreen() {
             disabled={!cash}
             onPress={() => setPreferredMode('cash')}
           />
-        </View>
+        </Animated.View>
 
         </View>
 
         {/* Bill */}
-        <View style={isDesktop ? styles.sideColumn : styles.stack}>
+        <Animated.View layout={GLIDE} style={isDesktop ? styles.sideColumn : styles.stack}>
         <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <AppText variant="subheading">Bill details</AppText>
           <BillRow label={`Item total (${plural(totals.itemCount, 'item')})`} value={formatINR(totals.totalMrp)} />
@@ -264,7 +267,7 @@ function CartScreen() {
             </View>
           )}
         </View>
-        </View>
+        </Animated.View>
       </ScrollView>
     );
   }
@@ -314,12 +317,19 @@ function CartScreen() {
   );
 }
 
+/** When an item is removed it fades out and everything below glides up into its place. */
+const GLIDE = LinearTransition.duration(240);
+const REMOVE = FadeOut.duration(160);
+
 function CartItem({ line, first }: { line: CartLine; first: boolean }) {
   const theme = useTheme();
   const pending = useCartPending(line.id);
 
   return (
-    <View style={[styles.item, !first && { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
+    <Animated.View
+      layout={GLIDE}
+      exiting={REMOVE}
+      style={[styles.item, !first && { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
       <Pressable onPress={() => router.push({ pathname: '/product/[id]', params: { id: line.id } })}>
         <RemoteImage uri={line.image} width={64} radius={Radius.sm} dimmed={line.isOutOfStock} />
       </Pressable>
@@ -356,7 +366,7 @@ function CartItem({ line, first }: { line: CartLine; first: boolean }) {
           <Icon name={Icons.trash} color={theme.textMuted} size={16} />
         </Pressable>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 

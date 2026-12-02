@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +11,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useLayout } from '@/lib/layout';
 import { formatINR, plural } from '@/lib/format';
 import { cartTotals, useCartState } from '@/store/cart';
+import { ScalePressable } from '@/components/ui/scale-pressable';
 
 /** Height reserved at the bottom of scroll views so content isn't hidden behind the bar. */
 export const CART_BAR_SPACE = 88;
@@ -36,7 +37,7 @@ export function CartBar({ aboveTabBar = false }: CartBarProps) {
       entering={FadeInDown.duration(220)}
       exiting={FadeOutDown.duration(180)}
       style={[styles.wrap, { bottom: aboveTabBar ? Spacing.three - 4 : insets.bottom + Spacing.three - 4 }]}>
-      <Pressable
+      <ScalePressable scaleTo={0.98}
         accessibilityRole="button"
         accessibilityLabel="View cart"
         onPress={() => router.push('/cart')}
@@ -57,7 +58,7 @@ export function CartBar({ aboveTabBar = false }: CartBarProps) {
           </AppText>
         </View>
         <Icon name={Icons.chevronRight} color={theme.onPrimary} size={16} weight="bold" />
-      </Pressable>
+      </ScalePressable>
     </Animated.View>
   );
 }

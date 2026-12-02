@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AddButton } from '@/components/product/add-button';
 import { Price } from '@/components/product/price';
@@ -10,6 +10,7 @@ import { AppText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { ProductSummary } from '@/services/types';
+import { ScalePressable } from '@/components/ui/scale-pressable';
 
 const IMAGE_SIZE = 116;
 
@@ -19,7 +20,7 @@ export function ProductRow({ product }: { product: ProductSummary }) {
 
   return (
     // No button role here: the row contains the ADD button, and nested buttons are invalid on web.
-    <Pressable
+    <ScalePressable scaleTo={0.985}
       accessibilityLabel={product.name}
       onPress={() => router.push({ pathname: '/product/[id]', params: { id: product.id } })}
       style={({ pressed }) => [styles.row, { borderBottomColor: theme.border }, pressed && styles.pressed]}>
@@ -47,7 +48,7 @@ export function ProductRow({ product }: { product: ProductSummary }) {
           <AddButton product={product} size="sm" />
         </View>
       </View>
-    </Pressable>
+    </ScalePressable>
   );
 }
 

@@ -15,8 +15,10 @@ import { toast } from '@/components/ui/toast';
 import { Env } from '@/config/env';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { haptic } from '@/lib/haptics';
 import { shop } from '@/services';
 import type { OtpSent } from '@/services/types';
+import { celebrate } from '@/store/celebration';
 import { useSession } from '@/store/session';
 
 /**
@@ -213,6 +215,7 @@ export function AuthForms({ initialMode = 'signin', reason, onLeave, autoFocus =
       .then(async (result) => {
         // the session change sends the customer on (closes the pop-up / opens the app)
         await signIn(result);
+        celebrate();
         const first = result.user.name.split(/\s+/)[0];
         toast.show(
           result.isNewCustomer ? 'Account created — welcome to TheBartanwala!' : `Welcome back${first ? `, ${first}` : ''}!`,
@@ -230,6 +233,7 @@ export function AuthForms({ initialMode = 'signin', reason, onLeave, autoFocus =
         } else {
           setOtp('');
           setShakeKey((k) => k + 1);
+          haptic.error();
         }
         setError(errorMessage(err, 'That OTP didn’t work. Please try again.'));
       })

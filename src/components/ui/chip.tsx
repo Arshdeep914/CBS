@@ -1,9 +1,10 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Icon, Icons, type IconName } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { ScalePressable } from '@/components/ui/scale-pressable';
 
 type ChipProps = {
   label: string;
@@ -22,7 +23,7 @@ export function Chip({ label, selected = false, icon, dropdown, count, removable
   const foreground = selected ? theme.primary : theme.text;
 
   return (
-    <Pressable
+    <ScalePressable scaleTo={0.95}
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
@@ -49,7 +50,7 @@ export function Chip({ label, selected = false, icon, dropdown, count, removable
       {selected && removable && (
         <Icon name={Icons.close} color={foreground} size={11} weight="bold" />
       )}
-    </Pressable>
+    </ScalePressable>
   );
 }
 

@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { BrandMark, brandColor } from '@/components/brand-mark';
 import { AppText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { Brand } from '@/services/types';
+import { ScalePressable } from '@/components/ui/scale-pressable';
 
 type BrandCardProps = {
   brand: Brand;
@@ -18,7 +19,7 @@ export function BrandCard({ brand, width }: BrandCardProps) {
   const color = brandColor(brand.name);
 
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="button"
       accessibilityLabel={brand.name}
       onPress={() => router.push({ pathname: '/brand/[name]', params: { name: brand.name } })}
@@ -42,7 +43,7 @@ export function BrandCard({ brand, width }: BrandCardProps) {
           Shop the range
         </AppText>
       </View>
-    </Pressable>
+    </ScalePressable>
   );
 }
 

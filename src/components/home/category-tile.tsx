@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { RemoteImage } from '@/components/product/product-image';
 import { AppText } from '@/components/ui/text';
+import { ScalePressable } from '@/components/ui/scale-pressable';
 
 type CategoryTileProps = {
   label: string;
@@ -19,7 +20,7 @@ export function CategoryTile({ label, uri, tint, width, onPress }: CategoryTileP
   const size = Math.min(width - 8, 76);
 
   return (
-    <Pressable
+    <ScalePressable scaleTo={0.94}
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
@@ -30,7 +31,7 @@ export function CategoryTile({ label, uri, tint, width, onPress }: CategoryTileP
       <AppText variant="caption" numberOfLines={2} style={styles.label}>
         {label}
       </AppText>
-    </Pressable>
+    </ScalePressable>
   );
 }
 
@@ -40,8 +41,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   pressed: {
-    opacity: 0.7,
-    transform: [{ scale: 0.97 }],
+    opacity: 0.85,
   },
   circle: {
     alignItems: 'center',

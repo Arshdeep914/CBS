@@ -1,8 +1,9 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { ScalePressable } from '@/components/ui/scale-pressable';
 
 type ButtonProps = {
   title: string;
@@ -35,7 +36,7 @@ export function Button({
         : theme.primary;
 
   return (
-    <Pressable
+    <ScalePressable
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityState={{ disabled: inactive, busy: loading }}
@@ -62,7 +63,7 @@ export function Button({
           <Text style={[styles.label, { color: foreground }]}>{title}</Text>
         </View>
       )}
-    </Pressable>
+    </ScalePressable>
   );
 }
 

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AddButton } from '@/components/product/add-button';
 import { Price } from '@/components/product/price';
@@ -12,6 +12,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { discountPercent } from '@/lib/filters';
 import type { ProductSummary } from '@/services/types';
+import { ScalePressable } from '@/components/ui/scale-pressable';
 
 type ProductCardProps = {
   product: ProductSummary;
@@ -25,7 +26,7 @@ export function ProductCard({ product, width }: ProductCardProps) {
 
   return (
     // No button role here: the card contains the ADD button, and nested buttons are invalid on web.
-    <Pressable
+    <ScalePressable
       accessibilityLabel={product.name}
       onPress={() => router.push({ pathname: '/product/[id]', params: { id: product.id } })}
       style={({ pressed }) => [
@@ -58,7 +59,7 @@ export function ProductCard({ product, width }: ProductCardProps) {
         {product.rating > 0 && <RatingBadge rating={product.rating} />}
         <Price price={product.price} mrp={product.mrp} />
       </View>
-    </Pressable>
+    </ScalePressable>
   );
 }
 

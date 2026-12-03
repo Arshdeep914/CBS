@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
+import { AppHeader, PageTitle } from '@/components/app-header';
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
 import { CategoryTile, TILE_TINTS } from '@/components/home/category-tile';
 import { toRows } from '@/components/product/product-grid';
@@ -19,21 +20,31 @@ import { useCartCount } from '@/store/cart';
 
 export default function CategoriesScreen() {
   const theme = useTheme();
-  const { contentWidth } = useLayout();
+  const { contentWidth, isDesktop } = useLayout();
   const itemCount = useCartCount();
   const categories = useAsync((_, options) => shop.catalog.categories(options), [], { refetchOnFocus: true });
   const columns = contentWidth >= 1100 ? 8 : contentWidth > 600 ? 5 : 3;
   const tileWidth = (contentWidth - Spacing.three * 2) / columns;
+  const count = categories.data ? plural(categories.data.length, 'category', 'categories') : undefined;
+  const searchButton = <HeaderButton icon={Icons.search} label="Search" onPress={() => router.push('/search')} />;
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
-      <ScreenHeader
-        title="Categories"
-        subtitle={categories.data ? plural(categories.data.length, 'category', 'categories') : undefined}
-        showBack={false}
-        updating={categories.updating}
-        right={<HeaderButton icon={Icons.search} label="Search" onPress={() => router.push('/search')} />}
-      />
+      {isDesktop ? (
+        // the website has its own top bar, so just the page title here
+        <ScreenHeader
+          title="Categories"
+          subtitle={count}
+          showBack={false}
+          updating={categories.updating}
+          right={searchButton}
+        />
+      ) : (
+        <View style={{ backgroundColor: theme.background }}>
+          <AppHeader safeTop updating={categories.updating} />
+          <PageTitle title="Categories" subtitle={count} right={searchButton} />
+        </View>
+      )}
       {/* a virtualised list: only the rows near the screen are drawn */}
       <FlatList
         data={categories.loading || categories.error ? [] : toRows(categories.data ?? [], columns)}

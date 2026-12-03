@@ -1,4 +1,4 @@
-import { post, requestEnvelope, resolveImageUrl } from '@/api/client';
+import { post, requestEnvelope, resolveImageUrl, SLOW_REQUEST_TIMEOUT } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
 import { MESSAGE_CODE, type ApiCartItem, type ApiCartMutation } from '@/api/types';
 import { encodedTimestamp } from '@/api/timestamp';
@@ -51,6 +51,8 @@ export const liveCart: ShopService['cart'] = {
     const envelope = await requestEnvelope<unknown>({
       method: 'post',
       url: ENDPOINTS.CUSTOMER.BAG,
+      // the Bag is slow on the backend; don't give up at the usual 20 s
+      timeout: SLOW_REQUEST_TIMEOUT,
       data: { uid: currentUid(), variations: [], d: encodedTimestamp(), mode: 'fetchCartItems' },
     });
     return readBag(envelope.data);
@@ -82,6 +84,8 @@ export const liveCart: ShopService['cart'] = {
     const envelope = await requestEnvelope<unknown>({
       method: 'post',
       url: ENDPOINTS.CUSTOMER.BAG,
+      // the Bag is slow on the backend; don't give up at the usual 20 s
+      timeout: SLOW_REQUEST_TIMEOUT,
       data: {
         uid: currentUid(),
         variations: [{ mappingCode: id, qty, isOutOfStock: false }],

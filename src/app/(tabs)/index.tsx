@@ -3,8 +3,8 @@ import { useCallback, useState, type ReactElement } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppHeader } from '@/components/app-header';
 import { BrandCard } from '@/components/brand-card';
-import { BrandLogo } from '@/components/brand-logo';
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
 import { BannerCarousel } from '@/components/home/banner-carousel';
 import { CategoryTile, TILE_TINTS } from '@/components/home/category-tile';
@@ -16,7 +16,6 @@ import { SiteFooter } from '@/components/web/site-footer';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { Icon, Icons } from '@/components/ui/icon';
-import { HeaderButton, UpdatingHint } from '@/components/ui/screen-header';
 import { DividerTitle, SectionHeader } from '@/components/ui/section-header';
 import { AppText } from '@/components/ui/text';
 import { Spacing } from '@/constants/theme';
@@ -25,11 +24,9 @@ import { useTheme } from '@/hooks/use-theme';
 import { EMPTY_FILTERS, encodeFilters, type Filters } from '@/lib/filters';
 import { useLayout } from '@/lib/layout';
 import { shop } from '@/services';
-import { authGate, isSignedIn, requireSignIn } from '@/store/auth-gate';
+import { isSignedIn } from '@/store/auth-gate';
 import { useCartCount } from '@/store/cart';
-import { countsActions, useCounts } from '@/store/counts';
-import { useSession } from '@/store/session';
-import { useWishlist } from '@/store/wishlist';
+import { countsActions } from '@/store/counts';
 
 type HomeItem = { key: 'header' | 'search' | 'discover' | 'sections' | 'footer' };
 
@@ -40,11 +37,6 @@ const DESKTOP_ITEMS: HomeItem[] = [{ key: 'discover' }, { key: 'sections' }, { k
 // the search bar sticks to the top while scrolling
 const STICKY_INDEXES = [1];
 const NO_STICKY: number[] = [];
-
-function greeting() {
-  const hour = new Date().getHours();
-  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-}
 
 export default function HomeScreen() {
   const theme = useTheme();
@@ -72,8 +64,6 @@ export default function HomeScreen() {
   const updating = categories.updating || brands.updating || sections.updating;
 
   // cart and wishlist badges come from the Count API, re-read whenever Home is shown
-  const counts = useCounts();
-  const wishlist = useWishlist();
   useFocusEffect(
     useCallback(() => {
       // the website can be browsed signed out; counts belong to an account
@@ -97,13 +87,7 @@ export default function HomeScreen() {
   function renderContent(item: HomeItem): ReactElement | null {
     switch (item.key) {
       case 'header':
-        return (
-          <HomeHeader
-            cartCount={counts.cart ?? itemCount}
-            wishlistCount={counts.wishlist ?? wishlist.items.length}
-            updating={updating}
-          />
-        );
+        return <AppHeader updating={updating} />;
       case 'search':
         return (
           <View style={[styles.searchWrap, { backgroundColor: theme.background }]}>
@@ -172,7 +156,7 @@ export default function HomeScreen() {
         keyExtractor={(item) => item.key}
         renderItem={renderItem}
         // re-render rows when any of the three data sources changes
-        extraData={[categories.data, categories.loading, categories.error, brands.data, brands.loading, sections.data, sections.loading, sections.error, itemCount, counts, wishlist.items.length, updating, contentWidth, isDesktop]}
+        extraData={[categories.data, categories.loading, categories.error, brands.data, brands.loading, sections.data, sections.loading, sections.error, itemCount, updating, contentWidth, isDesktop]}
         stickyHeaderIndices={isDesktop ? NO_STICKY : STICKY_INDEXES}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -193,53 +177,6 @@ export default function HomeScreen() {
         onClose={() => setFilterOpen(false)}
         onApply={showFiltered}
       />
-    </View>
-  );
-}
-
-function HomeHeader({ cartCount, wishlistCount, updating }: { cartCount: number; wishlistCount: number; updating: boolean }) {
-  const theme = useTheme();
-  const { user } = useSession();
-  const firstName = user?.name.trim().split(/\s+/)[0];
-  const initials = (user?.name || user?.email || user?.mobile || '?')
-    .trim()
-    .split(/\s+/)
-    .map((w) => w[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-
-  return (
-    <View style={styles.header}>
-      <BrandLogo size={64} variant="mark" />
-      <View style={styles.flex}>
-        <AppText variant="caption" color="textSecondary">
-          {greeting()}
-          {firstName ? `, ${firstName}` : ''}
-        </AppText>
-        <View style={styles.titleRow}>
-          <AppText variant="subheading" numberOfLines={1} style={styles.shrink}>
-            TheBartanwala
-          </AppText>
-          {updating && <UpdatingHint />}
-        </View>
-      </View>
-      <HeaderButton icon={Icons.heart} label="Wishlist" badge={wishlistCount} onPress={() => requireSignIn('Sign in to see your wishlist', () => router.push('/wishlist'))} />
-      <HeaderButton icon={Icons.cart} label="Cart" badge={cartCount} onPress={() => requireSignIn('Sign in to see your cart', () => router.push('/cart'))} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Account"
-        onPress={() => (user ? router.navigate('/account') : authGate.open())}
-        style={[styles.avatar, { backgroundColor: theme.primarySoft }]}>
-        {user ? (
-          <AppText variant="captionStrong" color="primary">
-            {initials}
-          </AppText>
-        ) : (
-          // signed out (website only): opens the sign-in pop-up
-          <Icon name={Icons.account} color={theme.primary} size={20} />
-        )}
-      </Pressable>
     </View>
   );
 }
@@ -329,29 +266,6 @@ const styles = StyleSheet.create({
   column: {
     width: '100%',
     alignSelf: 'center',
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  shrink: {
-    flexShrink: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two + 2,
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.two,
-    paddingBottom: Spacing.two,
-  },
-  avatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   searchWrap: {
     paddingHorizontal: Spacing.three,

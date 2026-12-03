@@ -33,9 +33,10 @@ export function errorMessage(err: unknown, fallback = 'Something went wrong. Ple
     const data = err.response?.data as { message?: string } | undefined;
     if (typeof data?.message === 'string' && data.message) return data.message;
     if (err.response?.status === 401) return 'Your session has expired. Please sign in again.';
-    if (err.code === 'ERR_NETWORK' || err.code === 'ECONNABORTED') {
-      return 'Network error — please check your connection.';
+    if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT') {
+      return 'The server is taking too long to respond. Please try again.';
     }
+    if (err.code === 'ERR_NETWORK') return 'Network error — please check your connection.';
     // any other HTTP failure: axios's own text ("Request failed with status code 400") means nothing to a shopper
     if (err.response) return fallback;
   }
@@ -65,6 +66,13 @@ export function onSessionExpired(listener: () => void) {
 /* ------------------------------------------------------------------ */
 /*  instance                                                           */
 /* ------------------------------------------------------------------ */
+
+/**
+ * For the few calls the backend is known to answer slowly (the Bag builds the
+ * whole cart with live stock and prices, and has been seen taking 20 s+).
+ * Everything else keeps the normal 20 s limit.
+ */
+export const SLOW_REQUEST_TIMEOUT = 60_000;
 
 export const api = create({
   baseURL: `${Env.apiUrl}/`,

@@ -1,6 +1,7 @@
 import { useState, type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
+import { Luxe } from '@/components/auth/luxe';
 import { Icon, Icons, type IconName } from '@/components/ui/icon';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -15,6 +16,8 @@ type TextFieldProps = TextInputProps & {
   ref?: Ref<TextInput>;
   /** Shown inside the field before the text, e.g. a country code. */
   prefix?: ReactNode;
+  /** The sign-in flow's finer look: spaced capital label, ivory fill, soft shadows. */
+  luxe?: boolean;
 };
 
 export function TextField({
@@ -27,6 +30,7 @@ export function TextField({
   onBlur,
   style,
   prefix,
+  luxe = false,
   ...rest
 }: TextFieldProps) {
   const theme = useTheme();
@@ -39,15 +43,25 @@ export function TextField({
   return (
     <View style={styles.wrapper}>
       <View style={styles.labelRow}>
-        {labelIcon && <Icon name={labelIcon} color={error ? theme.danger : theme.primary} size={18} />}
-        <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
+        {labelIcon && <Icon name={labelIcon} color={error ? theme.danger : theme.primary} size={luxe ? 16 : 18} />}
+        <Text style={luxe ? [Luxe.label, { color: theme.textSecondary }] : [styles.label, { color: theme.text }]}>
+          {label}
+        </Text>
       </View>
 
       <View
         style={[
           styles.field,
           { backgroundColor: theme.surface, borderColor },
-          focused && styles.fieldFocused,
+          luxe
+            ? [
+                styles.fieldLuxe,
+                {
+                  backgroundColor: focused ? theme.surface : Luxe.ivory,
+                  boxShadow: focused ? Luxe.focusShadow(theme.primarySoft) : Luxe.restShadow,
+                },
+              ]
+            : focused && styles.fieldFocused,
         ]}>
         {icon && <Icon name={icon} color={iconColor} size={18} />}
         {prefix}
@@ -109,6 +123,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     borderRadius: Radius.md,
     borderWidth: 1.5,
+  },
+  fieldLuxe: {
+    height: Luxe.fieldHeight,
+    borderRadius: Luxe.fieldRadius,
   },
   fieldFocused: {
     borderWidth: 2,

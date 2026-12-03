@@ -7,6 +7,12 @@
     "icon": "./assets/images/icon.png",
     "scheme": "cbskitchenware",
     "userInterfaceStyle": "light",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/b759dd5c-e39f-4587-b373-e13783aecca6"
+    },
     "ios": {
       "bundleIdentifier": "com.thebartanwala.app",
       "buildNumber": "1",

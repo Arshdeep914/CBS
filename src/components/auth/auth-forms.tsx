@@ -6,8 +6,9 @@ import Animated, { FadeIn, FadeInLeft, FadeInRight } from 'react-native-reanimat
 import { ApiError, errorMessage } from '@/api/client';
 import { MOBILE_SIGN_IN_CODE } from '@/api/types';
 import { OtpInput } from '@/components/auth/otp-input';
+import { gradient, Luxe } from '@/components/auth/luxe';
+import { LuxeButton } from '@/components/auth/luxe-button';
 import { formatMobile, PhoneField } from '@/components/auth/phone-field';
-import { Button } from '@/components/ui/button';
 import { Icon, Icons } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
@@ -296,6 +297,7 @@ export function AuthForms({ initialMode = 'signin', reason, onLeave, autoFocus =
             <AppText style={[styles.title, { color: theme.text }]}>
               {initialMode === 'register' ? 'Create Your Account' : 'Sign In / Sign Up'}
             </AppText>
+            <TitleRule />
             <AppText color="textSecondary" style={styles.subtitle}>
               Enter your mobile number and we’ll send you a one-time password (OTP).
             </AppText>
@@ -305,6 +307,7 @@ export function AuthForms({ initialMode = 'signin', reason, onLeave, autoFocus =
         {step === 'details' && (
           <>
             <AppText style={[styles.title, { color: theme.text }]}>Create Your Account</AppText>
+            <TitleRule />
             <AppText color="textSecondary" style={styles.subtitle}>
               You’re new here! Signing up with{' '}
               <AppText variant="bodyStrong" style={styles.subtitle}>
@@ -319,6 +322,7 @@ export function AuthForms({ initialMode = 'signin', reason, onLeave, autoFocus =
             <AppText style={[styles.title, { color: theme.text }]}>
               {sent?.customerName ? `Welcome Back, ${sent.customerName.split(/\s+/)[0]}` : 'Verify Your Number'}
             </AppText>
+            <TitleRule />
             <AppText color="textSecondary" style={styles.subtitle}>
               Enter the 6-digit OTP sent to{' '}
               <AppText variant="bodyStrong" style={styles.subtitle}>
@@ -357,7 +361,7 @@ export function AuthForms({ initialMode = 'signin', reason, onLeave, autoFocus =
             <ErrorLine error={error ?? mobileHint} />
             <Terms onOpen={openLegal} />
           </View>
-          <Button
+          <LuxeButton
             title={retryLabel ?? 'Get OTP'}
             onPress={handleMobile}
             loading={submitting}
@@ -370,6 +374,7 @@ export function AuthForms({ initialMode = 'signin', reason, onLeave, autoFocus =
       {step === 'details' && (
         <View style={styles.form}>
           <TextField
+            luxe
             label="Full Name"
             labelIcon={Icons.person}
             placeholder="Enter your full name"
@@ -389,6 +394,7 @@ export function AuthForms({ initialMode = 'signin', reason, onLeave, autoFocus =
           />
           <View style={styles.fieldGroup}>
             <TextField
+              luxe
               ref={emailRef}
               label="Email Address (Optional)"
               labelIcon={Icons.mail}
@@ -409,7 +415,7 @@ export function AuthForms({ initialMode = 'signin', reason, onLeave, autoFocus =
             <ErrorLine error={error} />
             <Terms onOpen={openLegal} />
           </View>
-          <Button
+          <LuxeButton
             title={retryLabel ?? 'Get OTP'}
             onPress={handleDetails}
             loading={submitting}
@@ -431,7 +437,7 @@ export function AuthForms({ initialMode = 'signin', reason, onLeave, autoFocus =
             />
             <ErrorLine error={error} center />
           </View>
-          <Button
+          <LuxeButton
             title={isSignUp ? 'Verify & Create Account' : 'Verify & Continue'}
             onPress={() => handleVerify()}
             loading={submitting}
@@ -512,7 +518,19 @@ function ErrorLine({ error, center }: { error: string | null; center?: boolean }
   );
 }
 
+/** A short brass line under the step title. */
+function TitleRule() {
+  return <View style={[styles.titleRule, gradient(Luxe.ruleGradient)]} />;
+}
+
 const styles = StyleSheet.create({
+  titleRule: {
+    width: 44,
+    height: 3,
+    borderRadius: 2,
+    marginTop: -2,
+    marginBottom: 2,
+  },
   flex: {
     flex: 1,
   },

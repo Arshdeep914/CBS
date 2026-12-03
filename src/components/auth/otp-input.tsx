@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
+import { Luxe } from '@/components/auth/luxe';
 import { useFocusOnMount } from '@/components/auth/use-focus-on-mount';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 type OtpInputProps = {
@@ -56,15 +57,18 @@ export function OtpInput({ value, onChange, onSubmit, length = 6, invalid, shake
             : isActive
               ? theme.primary
               : digit
-                ? theme.text
+                ? Luxe.brass
                 : theme.border;
           return (
             <View
               key={i}
               style={[
                 styles.box,
-                { borderColor, backgroundColor: theme.surface },
-                isActive && [styles.boxActive, { boxShadow: `0 0 0 4px ${theme.primarySoft}` }],
+                {
+                  borderColor,
+                  backgroundColor: isActive || digit ? theme.surface : Luxe.ivory,
+                  boxShadow: isActive ? Luxe.focusShadow(theme.primarySoft) : Luxe.restShadow,
+                },
               ]}>
               {digit ? (
                 <Text style={[styles.digit, { color: invalid ? theme.danger : theme.text }]}>{digit}</Text>
@@ -118,12 +122,9 @@ const styles = StyleSheet.create({
     maxWidth: 52,
     height: 58,
     borderWidth: 1.5,
-    borderRadius: Radius.md - 2,
+    borderRadius: Luxe.fieldRadius - 2,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  boxActive: {
-    borderWidth: 2,
   },
   digit: {
     fontSize: 24,

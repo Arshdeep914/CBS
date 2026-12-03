@@ -1,5 +1,6 @@
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
+import { AppHeader, PageTitle } from '@/components/app-header';
 import { BrandCard } from '@/components/brand-card';
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
 import { toRows } from '@/components/product/product-grid';
@@ -17,20 +18,25 @@ import { shop } from '@/services';
 
 export default function BrandsScreen() {
   const theme = useTheme();
-  const { contentWidth } = useLayout();
+  const { contentWidth, isDesktop } = useLayout();
   const brands = useAsync((_, options) => shop.catalog.brands(options), [], { refetchOnFocus: true });
   const available = contentWidth - Spacing.three * 2;
   const columns = available >= 1100 ? 6 : available > 600 ? 4 : 2;
   const gap = Spacing.three - 4;
   const cardWidth = Math.floor((available - gap * (columns - 1)) / columns);
+  const count = brands.data ? plural(brands.data.length, 'brand') : undefined;
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
-      <ScreenHeader
-        title="All brands"
-        subtitle={brands.data ? plural(brands.data.length, 'brand') : undefined}
-        updating={brands.updating}
-      />
+      {isDesktop ? (
+        // the website has its own top bar, so just the page title here
+        <ScreenHeader title="All brands" subtitle={count} updating={brands.updating} />
+      ) : (
+        <View style={{ backgroundColor: theme.background }}>
+          <AppHeader safeTop updating={brands.updating} />
+          <PageTitle showBack title="All brands" subtitle={count} />
+        </View>
+      )}
       {/* a virtualised list: only the rows near the screen are drawn, however many brands there are */}
       <FlatList
         data={brands.loading || brands.error ? [] : toRows(brands.data ?? [], columns)}

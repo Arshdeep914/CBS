@@ -1,4 +1,4 @@
-import { post, requestEnvelope, resolveImageUrl, SLOW_REQUEST_TIMEOUT } from '@/api/client';
+import { post, requestEnvelope, SLOW_REQUEST_TIMEOUT, thumbnailUrl } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
 import { MESSAGE_CODE, type ApiCartItem, type ApiCartMutation } from '@/api/types';
 import { encodedTimestamp } from '@/api/timestamp';
@@ -19,7 +19,7 @@ function toLine(item: ApiCartItem): CartLine | null {
     variationCode: item.variationCode ?? '',
     name: item.product ?? 'Product',
     variant: item.variationName?.trim() || null,
-    image: resolveImageUrl(item.image),
+    image: thumbnailUrl(item.thumbnailImage, item.image),
     price: Number(item.price) || 0,
     mrp: mrp > 0 ? mrp : null,
     qty: Number(item.qty) || 0,

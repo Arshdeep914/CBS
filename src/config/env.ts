@@ -33,7 +33,6 @@ export const Env = {
   /** No API URL at all: sign-in and addresses fall back to demo stubs too. */
   offline: !apiUrl,
   razorpayKeyId: clean(process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID),
-  platformFee: Number(clean(process.env.EXPO_PUBLIC_PLATFORM_FEE)) || 0,
   /**
    * Send this phone's push token to the backend (Register / Remove endpoints).
    * Off until the backend has built them — the token is still logged and shown

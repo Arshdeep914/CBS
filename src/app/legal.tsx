@@ -75,7 +75,7 @@ function Terms() {
         <Bullets
           items={[
             'We describe and photograph products as accurately as we can; small differences in colour or finish can occur.',
-            'Prices are in Indian rupees and include GST. A platform fee, if any, is shown in your bill before you pay.',
+            'Prices are in Indian rupees and include GST.',
             'Prices and availability can change without notice. The price that applies is the one shown when you place the order.',
           ]}
         />

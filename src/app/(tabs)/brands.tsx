@@ -34,7 +34,7 @@ export default function BrandsScreen() {
       ) : (
         <View style={{ backgroundColor: theme.background }}>
           <AppHeader safeTop updating={brands.updating} />
-          <PageTitle showBack title="All brands" subtitle={count} />
+          <PageTitle title="All brands" subtitle={count} />
         </View>
       )}
       {/* a virtualised list: only the rows near the screen are drawn, however many brands there are */}
@@ -64,7 +64,7 @@ export default function BrandsScreen() {
         }
         contentContainerStyle={[styles.content, { width: '100%', maxWidth: contentWidth, alignSelf: 'center', paddingBottom: CART_BAR_SPACE }]}
       />
-      <CartBar />
+      <CartBar aboveTabBar />
     </View>
   );
 }

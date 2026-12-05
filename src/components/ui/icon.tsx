@@ -79,6 +79,7 @@ export const Icons = {
   invoice: { ios: 'doc.text', android: 'receipt_long' },
   document: { ios: 'doc', android: 'description' },
   store: { ios: 'storefront', android: 'storefront' },
+  storeFill: { ios: 'storefront.fill', android: 'storefront' },
   rupee: { ios: 'indianrupeesign.circle', android: 'currency_rupee' },
   bank: { ios: 'building.columns', android: 'account_balance' },
   wallet: { ios: 'wallet.pass', android: 'account_balance_wallet' },

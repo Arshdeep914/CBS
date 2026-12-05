@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { OrderStatusPill } from '@/components/order-status-pill';
 import { RemoteImage } from '@/components/product/product-image';
@@ -34,6 +35,7 @@ const PAGE_SIZE = 10;
 
 function OrdersScreen() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [segment, setSegment] = useState<Segment>('all');
   const list = useInfiniteList(async (page) => {
     const { orders, hasMore } = await shop.orders.list(page, PAGE_SIZE);
@@ -68,12 +70,12 @@ function OrdersScreen() {
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
-      <ScreenHeader title="Orders" showBack={false} bordered={false} updating={list.updating} />
+      <ScreenHeader title="Orders" bordered={false} updating={list.updating} />
       <FlatList
         data={visible}
         keyExtractor={(order) => order.id}
         renderItem={({ item }) => <OrderCard order={item} />}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: Spacing.five + insets.bottom }]}
         onEndReached={list.loadMore}
         onEndReachedThreshold={0.5}
         refreshControl={
@@ -222,4 +224,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default withSignIn(OrdersScreen, { title: 'Orders', icon: Icons.orders, heading: 'Track your orders', message: 'Sign in to see and track your orders.', showBack: false });
+export default withSignIn(OrdersScreen, { title: 'Orders', icon: Icons.orders, heading: 'Track your orders', message: 'Sign in to see and track your orders.' });

@@ -28,7 +28,12 @@ export type Category = {
   image: string | null;
 };
 
-export type Brand = { name: string };
+export type Brand = {
+  name: string;
+  /** Logo (thumbnail), when the store has uploaded one. */
+  image?: string | null;
+  productCount?: number;
+};
 
 export type HomeSection = {
   code: string;
@@ -62,7 +67,10 @@ export type Variant = {
   isOutOfStock: boolean;
   /** null when the backend doesn't say */
   available: number | null;
+  /** Full-size pictures, for the main gallery. */
   images: string[];
+  /** Small copies of `images`, same order: for thumbnail strips and cart/wishlist rows. */
+  thumbs: string[];
 };
 
 export type ProductDetail = {

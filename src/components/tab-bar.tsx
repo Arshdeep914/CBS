@@ -11,7 +11,7 @@ import { useLayout } from '@/lib/layout';
 const TABS: Record<string, { label: string; icon: IconName; activeIcon: IconName }> = {
   index: { label: 'Home', icon: Icons.home, activeIcon: Icons.homeFill },
   categories: { label: 'Categories', icon: Icons.categories, activeIcon: Icons.categoriesFill },
-  orders: { label: 'Orders', icon: Icons.orders, activeIcon: Icons.ordersFill },
+  brands: { label: 'Brands', icon: Icons.store, activeIcon: Icons.storeFill },
   account: { label: 'Account', icon: Icons.account, activeIcon: Icons.accountFill },
 };
 

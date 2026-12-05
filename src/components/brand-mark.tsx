@@ -1,10 +1,11 @@
 import { StyleSheet, View } from 'react-native';
 
+import { RemoteImage } from '@/components/product/product-image';
 import { AppText } from '@/components/ui/text';
 
 const PALETTE = ['#D9161C', '#4A5561', '#E0701B', '#2E2A27', '#1F5FA8', '#0F8A7E', '#9A6B3F', '#3B7DD8', '#6A3FC8', '#B5487A'];
 
-/** A stable colour per brand name, since the API has no brand logos. */
+/** A stable colour per brand name, for brands without an uploaded logo. */
 export function brandColor(name: string) {
   let hash = 0;
   for (const char of name.toLowerCase()) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
@@ -20,10 +21,20 @@ export function brandMonogram(name: string) {
 type BrandMarkProps = {
   name: string;
   size?: number;
+  /** The brand's logo; the monogram stands in when there's none. */
+  image?: string | null;
 };
 
-/** Monogram stand-in for a brand logo. */
-export function BrandMark({ name, size = 56 }: BrandMarkProps) {
+/** The brand's logo on white, or a coloured monogram when it has none. */
+export function BrandMark({ name, size = 56, image }: BrandMarkProps) {
+  if (image) {
+    const radius = size * 0.3;
+    return (
+      <View style={[styles.mark, styles.logo, { width: size, height: size, borderRadius: radius }]}>
+        <RemoteImage uri={image} width={size - 4} height={size - 4} radius={radius - 2} fit="contain" />
+      </View>
+    );
+  }
   const monogram = brandMonogram(name);
   const fontSize = size * (monogram.length > 1 ? 0.34 : 0.42);
 
@@ -49,5 +60,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: 'rgba(255, 255, 255, 0.9)',
+  },
+  logo: {
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
+    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.12)',
   },
 });

@@ -1,12 +1,13 @@
 import { isAxiosError } from 'axios';
 
-import { ApiError, get, isCancel, post, resolveImageUrl } from '@/api/client';
+import { ApiError, get, isCancel, post, resolveImageUrl, thumbnailUrl } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
 import type {
   ApiBrandProduct,
   ApiCategory,
   ApiFilters,
   ApiImage,
+  ApiMarketplaceBrandPage,
   ApiProduct,
   ApiProductDetail,
   ApiProductGroup,
@@ -29,11 +30,12 @@ import type {
 /*  mapping                                                            */
 /* ------------------------------------------------------------------ */
 
+/** Primary first, then by order; each picture with its small copy (used on cards and strips). */
 function sortedImages(images: ApiImage[] | undefined) {
   return [...(images ?? [])]
     .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.order - b.order)
-    .map((img) => resolveImageUrl(img.image))
-    .filter((url): url is string => !!url);
+    .map((img) => ({ full: resolveImageUrl(img.image), thumb: thumbnailUrl(img.thumbnailImage, img.image) }))
+    .filter((img): img is { full: string; thumb: string } => !!img.full && !!img.thumb);
 }
 
 /**
@@ -60,7 +62,8 @@ function toSummary(raw: ApiProduct | null | undefined): ProductSummary | null {
     price,
     mrp: mrp > 0 ? mrp : null,
     rating: Number(raw.rating) || 0,
-    image: sortedImages(raw.images)[0] ?? null,
+    // cards are small: the thumbnail is plenty
+    image: sortedImages(raw.images)[0]?.thumb ?? null,
     isOutOfStock: Boolean(raw.isOutOfStock),
   };
 }
@@ -85,7 +88,9 @@ function brandRowToSummary(raw: ApiBrandProduct, brand: string): ProductSummary 
     price: Number(seller.price) || 0,
     mrp: mrp > 0 ? mrp : null,
     rating: Number(seller.rating) || 0,
-    image: resolveImageUrl(raw.v_Image || raw.p_Image),
+    image: raw.v_Image
+      ? thumbnailUrl(raw.v_ThumbnailImage, raw.v_Image)
+      : thumbnailUrl(raw.p_ThumbnailImage, raw.p_Image),
     isOutOfStock: Boolean(seller.isOutOfStock),
   };
 }
@@ -134,7 +139,8 @@ function toDetail(data: ApiProductDetail, routeId: string): ProductDetail {
     // in which case the route's mappingCode is still a valid cart key
     if (!seller && rows.length > 1) return [];
     const mrp = Number(seller?.mrp ?? row.mrp) || 0;
-    const images = sortedImages(row.images);
+    const own = sortedImages(row.images);
+    const images = own.length > 0 ? own : fallbackImages;
     return [
       {
         id: seller?.mappingCode ?? routeId,
@@ -146,7 +152,8 @@ function toDetail(data: ApiProductDetail, routeId: string): ProductDetail {
         isOutOfStock: Boolean(seller?.isOutOfStock ?? row.isOutOfStock),
         // `avail` reads 0 on in-stock rows, so it isn't trustworthy enough to cap quantities
         available: null,
-        images: images.length > 0 ? images : fallbackImages,
+        images: images.map((img) => img.full),
+        thumbs: images.map((img) => img.thumb),
       },
     ];
   });
@@ -186,6 +193,37 @@ const toApiFilters = (filters: FilterSelection[]) =>
 // (pull-to-refresh) replaces it with a new request.
 let categoriesRequest: Promise<Category[]> | null = null;
 let filtersRequest: Promise<ApiFilters | null> | null = null;
+let brandsRequest: Promise<Brand[]> | null = null;
+
+/** The server's largest page; the store has far fewer brands, so this is normally one request. */
+const BRAND_PAGE_SIZE = 100;
+/** Safety stop, in case `hasMore` never turns false. */
+const MAX_BRAND_PAGES = 20;
+
+/** Every brand that has products to show, A–Z. */
+async function fetchAllBrands(): Promise<Brand[]> {
+  const brands: Brand[] = [];
+  for (let page = 1; page <= MAX_BRAND_PAGES; page++) {
+    const data = await post<ApiMarketplaceBrandPage>(
+      ENDPOINTS.MARKETPLACE.BRANDS,
+      { pageNo: page, pageSize: BRAND_PAGE_SIZE, searchText: '', onlyWithProducts: true },
+      {},
+      // an empty store may answer "no records" rather than an empty list
+      { accept: [101, 102] },
+    );
+    for (const item of data?.items ?? []) {
+      const name = (item?.name ?? '').trim();
+      if (!name) continue;
+      brands.push({
+        name,
+        image: thumbnailUrl(item.websiteImageThumb, item.websiteImage || item.logoUrl),
+        productCount: Number(item.productCount) || 0,
+      });
+    }
+    if (!data?.hasMore) break;
+  }
+  return dedupeBy(brands, (b) => b.name).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
 
 function loadFilters(fresh = false) {
   if (fresh || !filtersRequest) {
@@ -223,7 +261,8 @@ export const liveCatalog: ShopService['catalog'] = {
           dedupeBy(
             (Array.isArray(data) ? data : [])
               .filter((c) => c?.code && c.name?.trim())
-              .map((c) => ({ code: c.code, name: c.name.trim(), image: resolveImageUrl(c.image) })),
+              // tiles are small: use the thumbnail
+              .map((c) => ({ code: c.code, name: c.name.trim(), image: thumbnailUrl(c.thumbnailImage, c.image) })),
             (c) => c.name,
           ),
         )
@@ -236,12 +275,16 @@ export const liveCatalog: ShopService['catalog'] = {
     return categoriesRequest;
   },
 
-  /** There's no brand-list endpoint; the filters response carries them under "Brand". */
-  async brands(options) {
-    const filters = await loadFilters(options?.fresh);
-    const header = filters?.headers.find((h) => h.name?.toLowerCase() === 'brand');
-    const names = (header?.childs ?? []).map((c) => (c.childName ?? '').trim()).filter(Boolean);
-    return dedupeBy(names, (n) => n).map((name): Brand => ({ name }));
+  /** Marketplace/Brands, fetched once and shared by Home, Search and the Brands tab. */
+  brands(options) {
+    if (options?.fresh || !brandsRequest) {
+      const request: Promise<Brand[]> = fetchAllBrands().catch((err) => {
+        if (brandsRequest === request) brandsRequest = null;
+        throw err;
+      });
+      brandsRequest = request;
+    }
+    return brandsRequest;
   },
 
   async filters(options): Promise<CatalogFilters> {

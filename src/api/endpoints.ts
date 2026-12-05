@@ -27,6 +27,13 @@ export const ENDPOINTS = {
     /** Checks the OTP, creates the account if new, and returns the session (as Customer/auth). */
     VERIFY_OTP: 'api/pk/MarketplaceCustomerMobileSignIn/VerifyOtp',
   },
+  MARKETPLACE: {
+    /**
+     * The store's brands (POST, no sign-in): `{ pageNo, pageSize, onlyWithProducts }`
+     * → `{ items, hasMore, … }`. The server caps pageSize at 100.
+     */
+    BRANDS: 'api/pk/Marketplace/Brands',
+  },
   CUSTOMER: {
     /** v2 sign-up: the customer chooses their password up front, then verifies an emailed OTP. */
     REGISTER: 'api/pk/Customer/v2/register',

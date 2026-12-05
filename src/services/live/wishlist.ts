@@ -1,4 +1,4 @@
-import { post, requestEnvelope, resolveImageUrl } from '@/api/client';
+import { post, requestEnvelope, thumbnailUrl } from '@/api/client';
 import { ENDPOINTS } from '@/api/endpoints';
 import type { ApiCartMutation, ApiWishlistItem } from '@/api/types';
 import { encodedTimestamp } from '@/api/timestamp';
@@ -20,7 +20,7 @@ function toSummary(raw: ApiWishlistItem): ProductSummary | null {
     price: Number(seller.price ?? raw.price) || 0,
     mrp: mrp > 0 ? mrp : null,
     rating: Number(seller.rating ?? raw.rating) || 0,
-    image: resolveImageUrl(raw.image),
+    image: thumbnailUrl(raw.thumbnailImage, raw.image),
     isOutOfStock: Boolean(raw.isStockOut ?? seller.isOutOfStock ?? raw.isOutOfStock),
   };
 }

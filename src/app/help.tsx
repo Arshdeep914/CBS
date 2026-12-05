@@ -7,11 +7,9 @@ import { ContactRows, hasContactDetails, LinkRow, PageBody, Section } from '@/co
 import { Icon, Icons, type IconName } from '@/components/ui/icon';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { AppText } from '@/components/ui/text';
-import { Env } from '@/config/env';
 import { COMPANY } from '@/constants/company';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatINR } from '@/lib/format';
 
 type Faq = { q: string; a: string };
 
@@ -57,13 +55,6 @@ const TOPICS: { title: string; icon: IconName; faqs: Faq[] }[] = [
       {
         q: 'Money was deducted but my order failed. What now?',
         a: `If a payment goes through but the order isn’t confirmed, the amount is refunded automatically to the original payment method, usually within ${COMPANY.refundTime}. If you don’t see it by then, contact us with the payment details.`,
-      },
-      {
-        q: 'What is the platform fee?',
-        a:
-          Env.platformFee > 0
-            ? `A flat fee of ${formatINR(Env.platformFee)} per order that helps us run the platform. It’s shown separately in your bill before you pay.`
-            : 'Any platform fee is shown separately in your bill before you pay.',
       },
       {
         q: 'Are prices inclusive of GST?',

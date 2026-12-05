@@ -243,10 +243,11 @@ function CartScreen() {
           <AppText variant="subheading">Bill details</AppText>
           <BillRow label={`Item total (${plural(totals.itemCount, 'item')})`} value={formatINR(totals.totalMrp)} />
           {totals.savings > 0 && <BillRow label="Discount" value={`−${formatINR(totals.savings)}`} tone="success" />}
-          {totals.platformFee > 0 && <BillRow label="Platform fee" value={formatINR(totals.platformFee)} />}
           <View style={[styles.divider, { backgroundColor: theme.border }]} />
           <View style={styles.billRow}>
-            <AppText variant="subheading">To pay</AppText>
+            <AppText variant="subheading" numberOfLines={1} style={styles.totalLabel}>
+              Total
+            </AppText>
             <AppText variant="subheading">{formatINR(totals.total)}</AppText>
           </View>
           <AppText variant="caption" color="textMuted">
@@ -569,6 +570,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: Spacing.three,
+  },
+  totalLabel: {
+    flexShrink: 0,
   },
   divider: {
     height: StyleSheet.hairlineWidth,

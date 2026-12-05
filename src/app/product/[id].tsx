@@ -102,7 +102,7 @@ function ProductView({ product, width }: { product: ProductDetail; width: number
     price: variant.price,
     mrp: variant.mrp,
     rating: variant.rating || product.rating,
-    image: variant.images[0] ?? null,
+    image: variant.thumbs[0] ?? variant.images[0] ?? null,
     isOutOfStock: variant.isOutOfStock,
   };
   const quantity = useCartQuantity(variant.id);
@@ -223,7 +223,7 @@ function ProductView({ product, width }: { product: ProductDetail; width: number
           accessibilityLabel={`Picture ${index + 1}`}
           onPress={() => showImage(index)}
           style={[styles.thumb, { borderColor: index === imageIndex ? theme.primary : theme.border }]}>
-          <RemoteImage uri={uri} width={68} height={68} fit="contain" style={styles.galleryImage} />
+          <RemoteImage uri={variant.thumbs[index] ?? uri} width={68} height={68} fit="contain" style={styles.galleryImage} />
         </Pressable>
       ))}
     </View>

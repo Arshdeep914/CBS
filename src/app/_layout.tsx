@@ -135,7 +135,7 @@ function RootNavigator() {
           <Stack.Screen name="search" options={{ animation: 'fade' }} />
           <Stack.Screen name="category/[id]" />
           <Stack.Screen name="brand/[name]" />
-          <Stack.Screen name="brands" />
+          <Stack.Screen name="orders" />
           <Stack.Screen name="product/[id]" />
           <Stack.Screen name="cart" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="wishlist" />

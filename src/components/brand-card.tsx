@@ -5,6 +5,7 @@ import { BrandMark, brandColor } from '@/components/brand-mark';
 import { AppText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { plural } from '@/lib/format';
 import type { Brand } from '@/services/types';
 import { ScalePressable } from '@/components/ui/scale-pressable';
 
@@ -13,7 +14,7 @@ type BrandCardProps = {
   width: number;
 };
 
-/** Brand tile: a tinted band with the brand's monogram. */
+/** Brand tile: a tinted band with the brand's logo (or monogram) and how many products it has. */
 export function BrandCard({ brand, width }: BrandCardProps) {
   const theme = useTheme();
   const color = brandColor(brand.name);
@@ -33,14 +34,14 @@ export function BrandCard({ brand, width }: BrandCardProps) {
         <View style={[styles.circle, styles.circleSmall]} />
       </View>
       <View style={styles.mark}>
-        <BrandMark name={brand.name} size={44} />
+        <BrandMark name={brand.name} image={brand.image} size={44} />
       </View>
       <View style={styles.body}>
         <AppText variant="bodyStrong" numberOfLines={1}>
           {brand.name}
         </AppText>
-        <AppText variant="caption" color="textMuted">
-          Shop the range
+        <AppText variant="caption" color="textMuted" numberOfLines={1}>
+          {brand.productCount ? plural(brand.productCount, 'product') : 'Shop the range'}
         </AppText>
       </View>
     </ScalePressable>

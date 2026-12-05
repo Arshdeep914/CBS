@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react';
 
-import { Env } from '@/config/env';
 import { shop } from '@/services';
 import type { CartLine, PaymentModes, ProductSummary } from '@/services/types';
 import { countsActions } from '@/store/counts';
@@ -190,7 +189,6 @@ export type CartTotals = {
   totalMrp: number;
   subtotal: number;
   savings: number;
-  platformFee: number;
   total: number;
   itemCount: number;
   hasOutOfStock: boolean;
@@ -209,13 +207,11 @@ export function cartTotals(lines: CartLine[]): CartTotals {
     itemCount += line.qty;
     hasOutOfStock ||= line.isOutOfStock;
   }
-  const platformFee = subtotal > 0 ? Env.platformFee : 0;
   return {
     totalMrp,
     subtotal,
     savings: totalMrp - subtotal,
-    platformFee,
-    total: subtotal + platformFee,
+    total: subtotal,
     itemCount,
     hasOutOfStock,
   };

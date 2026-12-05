@@ -242,6 +242,7 @@ export const demoShop: ShopService = {
             isOutOfStock: p.stock === 'out-of-stock',
             available: p.stock === 'low-stock' ? 3 : null,
             images: p.images.map((key) => imageUrl(key, 900)),
+            thumbs: p.images.map((key) => imageUrl(key, 200)),
           },
         ],
         defaultVariantIndex: 0,

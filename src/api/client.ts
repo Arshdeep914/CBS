@@ -222,6 +222,14 @@ const apiHost = (() => {
  * those are upgraded to `https://` (verified to serve the same files). File
  * names can contain spaces, so the URL is encoded too.
  */
+/**
+ * The small copy of an image for cards, lists and rows, falling back to the
+ * original when the API sent no thumbnail. Keep the original for large views.
+ */
+export function thumbnailUrl(thumb?: string | null, original?: string | null): string | null {
+  return resolveImageUrl(thumb) ?? resolveImageUrl(original);
+}
+
 export function resolveImageUrl(url?: string | null): string | null {
   // order images come back as Windows paths: http://host\Uploads\107\…
   const trimmed = (url ?? '').trim().replace(/\\/g, '/');

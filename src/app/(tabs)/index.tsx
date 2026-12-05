@@ -24,6 +24,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { EMPTY_FILTERS, encodeFilters, type Filters } from '@/lib/filters';
 import { useLayout } from '@/lib/layout';
 import { shop } from '@/services';
+import type { Brand } from '@/services/types';
 import { isSignedIn } from '@/store/auth-gate';
 import { useCartCount } from '@/store/cart';
 import { countsActions } from '@/store/counts';
@@ -239,9 +240,13 @@ function CategoriesBlock({
   );
 }
 
-function BrandsBlock({ state }: { state: AsyncList<{ name: string }> }) {
+function BrandsBlock({ state }: { state: AsyncList<Brand> }) {
   // brands are a nice-to-have on home: hide quietly when unavailable
   if (state.error || (!state.loading && !state.data?.length)) return null;
+  // the list is A–Z; home leads with the brands that have logos and the most products
+  const top = [...(state.data ?? [])]
+    .sort((a, b) => Number(!!b.image) - Number(!!a.image) || (b.productCount ?? 0) - (a.productCount ?? 0))
+    .slice(0, 12);
 
   return (
     <View style={styles.section}>
@@ -250,7 +255,7 @@ function BrandsBlock({ state }: { state: AsyncList<{ name: string }> }) {
         <RailSkeleton cardWidth={132} showTitle={false} />
       ) : (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
-          {state.data!.slice(0, 12).map((brand) => (
+          {top.map((brand) => (
             <BrandCard key={brand.name} brand={brand} width={132} />
           ))}
         </ScrollView>

@@ -28,6 +28,8 @@ export type ApiImage = {
   productCode: string | null;
   variationCode: string | null;
   image: string;
+  /** Small WEBP copy for cards and lists; falls back to the original address when none exists. */
+  thumbnailImage?: string | null;
   order: number;
 };
 
@@ -51,10 +53,33 @@ export type ApiProductGroup = {
   products: ApiProduct[];
 };
 
+/** One brand from Marketplace/Brands. */
+export type ApiMarketplaceBrand = {
+  ref: string;
+  name: string;
+  logoUrl?: string | null;
+  websiteImage?: string | null;
+  /** Small copy of websiteImage; the original address when there's no thumbnail. */
+  websiteImageThumb?: string | null;
+  productCount?: number;
+  storeCount?: number;
+};
+
+export type ApiMarketplaceBrandPage = {
+  items: ApiMarketplaceBrand[] | null;
+  pageNo: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  hasMore: boolean;
+};
+
 export type ApiCategory = {
   code: string;
   name: string;
   image?: string;
+  /** Small WEBP copy for cards and lists; falls back to the original address when none exists. */
+  thumbnailImage?: string | null;
 };
 
 export type ApiFilterHeader = {
@@ -77,6 +102,9 @@ export type ApiBrandProduct = {
   variationName?: string;
   p_Image?: string;
   v_Image?: string;
+  /** Small copies of p_Image / v_Image. */
+  p_ThumbnailImage?: string | null;
+  v_ThumbnailImage?: string | null;
   sellerPrice?: {
     mappingCode?: string;
     variationCode?: string;
@@ -133,6 +161,8 @@ export type ApiCartItem = {
   mrp: number;
   price: number;
   image: string | null;
+  /** Small WEBP copy for cards and lists; falls back to the original address when none exists. */
+  thumbnailImage?: string | null;
   isStockOut: boolean;
   qty: number;
   sellerPriceDTO?: { mappingCode?: string } | null;
@@ -176,6 +206,8 @@ export type ApiWishlistItem = {
   name?: string;
   variationName?: string | null;
   image?: string | null;
+  /** Small WEBP copy for cards and lists; falls back to the original address when none exists. */
+  thumbnailImage?: string | null;
   price?: number;
   mrp?: number;
   rating?: number;

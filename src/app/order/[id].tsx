@@ -114,7 +114,7 @@ function OrderScreen() {
             <AppText variant="subheading">{formatINR(subtotal)}</AppText>
           </View>
           <AppText variant="caption" color="textMuted">
-            Platform fee and delivery charges, if any, appear on your invoice.
+            Delivery charges, if any, appear on your invoice.
           </AppText>
         </View>
 

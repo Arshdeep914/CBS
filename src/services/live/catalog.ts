@@ -72,6 +72,19 @@ function toSummaries(list: (ApiProduct | null | undefined)[] | null | undefined)
   return (Array.isArray(list) ? list : []).map(toSummary).filter((p): p is ProductSummary => p !== null);
 }
 
+/**
+ * Customer/brand points its images at variation folders
+ * (`/Uploads/<store>/Products/2/<product>/<variation>/<file>`) that the server
+ * refuses with 401, so every brand page showed blank cards. The same file is
+ * served from the product folder (`…/Products/1/<product>//<file>`), which is
+ * the path product pages get. Checked on all 56 brand products (Dec 2026).
+ * Drop this once the backend sends working paths.
+ */
+const BRAND_VARIATION_IMAGE = /\/Products\/2\/([0-9a-f-]{36})\/[0-9a-f-]{36}\//i;
+function brandImage(url: string | null | undefined) {
+  return url ? url.replace(BRAND_VARIATION_IMAGE, '/Products/1/$1//') : url;
+}
+
 /** The brand endpoint nests pricing on `sellerPrice` and uses flat image fields. */
 function brandRowToSummary(raw: ApiBrandProduct, brand: string): ProductSummary | null {
   const seller = raw.sellerPrice ?? {};
@@ -89,8 +102,8 @@ function brandRowToSummary(raw: ApiBrandProduct, brand: string): ProductSummary 
     mrp: mrp > 0 ? mrp : null,
     rating: Number(seller.rating) || 0,
     image: raw.v_Image
-      ? thumbnailUrl(raw.v_ThumbnailImage, raw.v_Image)
-      : thumbnailUrl(raw.p_ThumbnailImage, raw.p_Image),
+      ? thumbnailUrl(brandImage(raw.v_ThumbnailImage), brandImage(raw.v_Image))
+      : thumbnailUrl(brandImage(raw.p_ThumbnailImage), brandImage(raw.p_Image)),
     isOutOfStock: Boolean(seller.isOutOfStock),
   };
 }
@@ -216,7 +229,8 @@ async function fetchAllBrands(): Promise<Brand[]> {
       if (!name) continue;
       brands.push({
         name,
-        image: thumbnailUrl(item.websiteImageThumb, item.websiteImage || item.logoUrl),
+        image: resolveImageUrl(item.websiteImage || item.logoUrl),
+        thumb: thumbnailUrl(item.websiteImageThumb, item.websiteImage || item.logoUrl),
         productCount: Number(item.productCount) || 0,
       });
     }

@@ -4,7 +4,7 @@ import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } fro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppHeader } from '@/components/app-header';
-import { BrandCard } from '@/components/brand-card';
+import { BrandBubble } from '@/components/brand-card';
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
 import { BannerCarousel } from '@/components/home/banner-carousel';
 import { CategoryTile, TILE_TINTS } from '@/components/home/category-tile';
@@ -252,11 +252,11 @@ function BrandsBlock({ state }: { state: AsyncList<Brand> }) {
     <View style={styles.section}>
       <SectionHeader title="Top brands" subtitle="Shop by your favourite makers" onAction={() => router.push('/brands')} />
       {state.loading ? (
-        <RailSkeleton cardWidth={132} showTitle={false} />
+        <RailSkeleton cardWidth={96} showTitle={false} />
       ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.brandRail}>
           {top.map((brand) => (
-            <BrandCard key={brand.name} brand={brand} width={132} />
+            <BrandBubble key={brand.name} brand={brand} />
           ))}
         </ScrollView>
       )}
@@ -308,6 +308,13 @@ const styles = StyleSheet.create({
   rail: {
     gap: Spacing.three - 4,
     paddingHorizontal: Spacing.three,
+  },
+  brandRail: {
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.three,
+    // room for the logos' shadows, which the scroll view would otherwise clip
+    paddingTop: Spacing.one,
+    paddingBottom: Spacing.two,
   },
   footer: {
     paddingHorizontal: Spacing.four,

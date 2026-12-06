@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { errorMessage } from '@/api/client';
 import { BrandMark } from '@/components/brand-mark';
+import { useBrand } from '@/hooks/use-brand';
 import { ProductRail } from '@/components/home/product-rail';
 import { AddButton } from '@/components/product/add-button';
 import { WishlistButton } from '@/components/product/wishlist-button';
@@ -84,6 +85,7 @@ function ProductView({ product, width }: { product: ProductDetail; width: number
   const [variantIndex, setVariantIndex] = useState(product.defaultVariantIndex);
   const [imageIndex, setImageIndex] = useState(0);
   const variant = product.variants[variantIndex] ?? product.variants[0];
+  const brandInfo = useBrand(product.brand);
   const imageHeight = Math.round(width * (isDesktop ? 1 : 0.92));
 
   const related = useAsync(async () => {
@@ -237,7 +239,7 @@ function ProductView({ product, width }: { product: ProductDetail; width: number
           <Pressable
             onPress={() => router.push({ pathname: '/brand/[name]', params: { name: product.brand! } })}
             style={styles.brandLink}>
-            <BrandMark name={product.brand} size={28} />
+            <BrandMark name={product.brand} image={brandInfo?.thumb} size={28} />
             <AppText variant="captionStrong" color="primary">
               {product.brand}
             </AppText>

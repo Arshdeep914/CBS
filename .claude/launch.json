@@ -48,6 +48,28 @@
       ],
       "port": 8084,
       "autoPort": false
+    },
+    {
+      "name": "api-proxy",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/api-proxy.mjs",
+        "8787",
+        "https://thebartanwala.com",
+        "https://api.pksoftabh.com"
+      ],
+      "port": 8787,
+      "autoPort": false
+    },
+    {
+      "name": "expo-web-proxy",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set EXPO_PUBLIC_API_URL=http://localhost:8787&& set EXPO_PUBLIC_USE_DEMO_PRODUCTS=false&& npx expo start --web --port 8085"
+      ],
+      "port": 8085,
+      "autoPort": false
     }
   ]
 }

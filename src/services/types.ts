@@ -30,8 +30,10 @@ export type Category = {
 
 export type Brand = {
   name: string;
-  /** Logo (thumbnail), when the store has uploaded one. */
+  /** Full-size logo, for brand tiles and the brand page. Most are small files. */
   image?: string | null;
+  /** Small copy of the logo, for tiny marks (search pills, product page link). */
+  thumb?: string | null;
   productCount?: number;
 };
 

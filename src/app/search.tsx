@@ -370,7 +370,7 @@ function Discover({ recent, onPick, onClearRecent }: { recent: string[]; onPick:
                 key={brand.name}
                 onPress={() => router.push({ pathname: '/brand/[name]', params: { name: brand.name } })}
                 style={[styles.brandPill, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <BrandMark name={brand.name} image={brand.image} size={24} />
+                <BrandMark name={brand.name} image={brand.thumb} size={24} />
                 <AppText variant="captionStrong">{brand.name}</AppText>
               </Pressable>
             ))}

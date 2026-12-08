@@ -53,7 +53,7 @@ export default function BrandScreen() {
     ? plural(brand.productCount, 'product')
     : list.loading
       ? 'Loading the range…'
-      : `${list.items.length}${list.hasMore ? '+' : ''} products`;
+      : (list.hasMore ? `${list.items.length}+ products` : plural(list.items.length, 'product'));
 
   const intro = (
     <View>

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { BrandLogo } from '@/components/brand-logo';
 import { AppText } from '@/components/ui/text';
 import { COMPANY, companyLegalName } from '@/constants/company';
+import { categoryHref } from '@/lib/category-nav';
 import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { DESKTOP_CONTENT_MAX } from '@/lib/layout';
@@ -39,7 +40,7 @@ export function SiteFooter() {
             <FooterLink
               key={c.code}
               label={c.name}
-              href={{ pathname: '/category/[id]', params: { id: c.code, name: c.name } } as Href}
+              href={categoryHref(c) as Href}
             />
           ))}
           <FooterLink label="All categories" href="/categories" />

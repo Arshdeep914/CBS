@@ -6,6 +6,7 @@ import { BrandLogo } from '@/components/brand-logo';
 import { Icon, Icons, type IconName } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
+import { categoryHref } from '@/lib/category-nav';
 import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
 import { DESKTOP_CONTENT_MAX } from '@/lib/layout';
@@ -49,7 +50,7 @@ export function DesktopHeader() {
     { label: 'Brands', href: '/brands', active: pathname.startsWith('/brand') },
     ...(categories.data ?? []).slice(0, NAV_CATEGORIES).map((c) => ({
       label: c.name,
-      href: { pathname: '/category/[id]', params: { id: c.code, name: c.name } } as Href,
+      href: categoryHref(c) as Href,
       active: pathname === `/category/${c.code}`,
     })),
   ];

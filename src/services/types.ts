@@ -23,9 +23,28 @@ export type ProductSummary = {
 };
 
 export type Category = {
+  /** The category's id (the backend's categoryId). */
   code: string;
   name: string;
   image: string | null;
+  /** null for a top-level category; absent when the source doesn't say. */
+  parentId?: string | null;
+  /** How many active sub-categories it has; absent when unknown (e.g. breadcrumb entries). */
+  childCount?: number;
+  /** A preview of its sub-categories (first few only; `childCount` has the real number). */
+  children?: Category[];
+};
+
+/** One page of categories (top level, or one category's sub-categories). */
+export type CategoryPage = {
+  items: Category[];
+  hasMore: boolean;
+  /** Only known on the first page. */
+  totalCount: number | null;
+};
+
+export type CategoryPageOptions = CacheOptions & {
+  signal?: AbortSignal;
 };
 
 export type Brand = {
@@ -195,7 +214,16 @@ export type CacheOptions = { fresh?: boolean };
 
 export type ShopService = {
   catalog: {
+    /** The first page of top-level categories, shared app-wide (Home, Search, website menus). */
     categories(options?: CacheOptions): Promise<Category[]>;
+    /**
+     * Page `page` (from 1) of the top-level categories (`parentId` null) or of
+     * one category's sub-categories. Pages must be read in order (1, 2, 3…), as
+     * "load more" lists do. A category with no sub-categories gives an empty page.
+     */
+    categoryPage(parentId: string | null, page: number, options?: CategoryPageOptions): Promise<CategoryPage>;
+    /** The category and every category above it, top level first (for breadcrumbs). */
+    categoryPath(id: string, signal?: AbortSignal): Promise<Category[]>;
     brands(options?: CacheOptions): Promise<Brand[]>;
     filters(options?: CacheOptions): Promise<CatalogFilters>;
     home(signal?: AbortSignal): Promise<HomeSection[]>;

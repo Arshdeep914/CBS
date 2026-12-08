@@ -1,139 +1,116 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
-import { FilterBar } from '@/components/filters/filter-bar';
-import { TILE_TINTS } from '@/components/home/category-tile';
-import { PagedProductGrid } from '@/components/product/paged-grid';
-import { RemoteImage } from '@/components/product/product-image';
-import { Block } from '@/components/product/skeletons';
+import { CategoryBreadcrumb } from '@/components/category/category-breadcrumb';
+import { CategoryBrowse } from '@/components/category/category-browse';
+import { CategoryProducts } from '@/components/category/category-products';
+import { TileGridSkeleton } from '@/components/product/skeletons';
+import { ErrorState } from '@/components/ui/error-state';
 import { Icons } from '@/components/ui/icon';
 import { HeaderButton, ScreenHeader } from '@/components/ui/screen-header';
-import { AppText } from '@/components/ui/text';
 import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
-import { useInfiniteList } from '@/hooks/use-infinite-list';
 import { useTheme } from '@/hooks/use-theme';
 import { useLayout } from '@/lib/layout';
-import { PageTitle } from '@/components/web/page-title';
-import { applyLocalFilters, decodeFilters, EMPTY_FILTERS, serverFilterKey, serverFilters, type Filters } from '@/lib/filters';
 import { shop } from '@/services';
-import { useCartCount } from '@/store/cart';
+import type { Category } from '@/services/types';
 
-const RAIL_WIDTH = 84;
-/** The desktop website lists categories with their names beside the picture. */
-const DESKTOP_RAIL_WIDTH = 230;
+type Params = {
+  id: string;
+  name?: string;
+  /** '1' has sub-categories, '0' doesn't; absent when the link didn't know (see categoryHref). */
+  kids?: string;
+  /** The category it sits in, when the link knew. */
+  parent?: string;
+  /** Filters chosen before arriving (Home's filter sheet). */
+  f?: string;
+};
 
 /**
- * Blinkit-style category page: every category in a rail on the left, the
- * selected one's products on the right, loaded page by page.
+ * A category: its sub-categories to drill into, or — at the bottom of the
+ * tree, where the products are — its products.
+ *
+ *   Kitchen  →  Cookware, Bakeware…  →  Frying Pans, Tawas…  →  products
+ *
+ * Links from category tiles say which it is, so the right page appears at
+ * once; other links (search, notifications, the website's menus) ask first.
  */
 export default function CategoryScreen() {
   const theme = useTheme();
-  const { contentWidth, contentMax, isDesktop } = useLayout();
-  const railWidth = isDesktop ? DESKTOP_RAIL_WIDTH : RAIL_WIDTH;
-  // `f`: filters chosen before arriving here (Home's filter sheet), see encodeFilters
-  const params = useLocalSearchParams<{ id: string; name?: string; f?: string }>();
-  const itemCount = useCartCount();
+  const { contentWidth } = useLayout();
+  const params = useLocalSearchParams<Params>();
+  const id = params.id;
 
-  const categories = useAsync(() => shop.catalog.categories(), []);
-  const filterOptions = useAsync(() => shop.catalog.filters(), []);
-
-  const [activeCode, setActiveCode] = useState(params.id);
-  const [filters, setFilters] = useState<Filters>(() => decodeFilters(params.f));
-
-  const active = categories.data?.find((c) => c.code === activeCode);
-  // the listing endpoint is queried by category *name*
-  const activeName = active?.name ?? (activeCode === params.id ? params.name : undefined) ?? '';
-
-  const list = useInfiniteList(
-    (page, signal) =>
-      activeName
-        ? shop.catalog.categoryProducts(activeName, page, serverFilters(filters), signal)
-        : Promise.resolve([]),
-    `${activeName}|${serverFilterKey(filters)}`,
+  // does it have sub-categories? Skipped when the link says it has none.
+  // Page 1 is cached, so the browse view reuses this very request.
+  const own = useAsync(
+    (signal) => (params.kids === '0' ? Promise.resolve(null) : shop.catalog.categoryPage(id, 1, { signal })),
+    [id, params.kids],
   );
-  const visible = applyLocalFilters([...list.items], filters);
-  const gridWidth = contentWidth - railWidth;
+  // where it sits, for the breadcrumb and its neighbours (cached)
+  const path = useAsync((signal) => shop.catalog.categoryPath(id, signal), [id]);
 
-  function select(code: string) {
-    if (code === activeCode) return;
-    setActiveCode(code);
-    // filters like "brand" rarely carry over between categories
-    setFilters(EMPTY_FILTERS);
+  // Switching to a neighbouring category reloads the path; meanwhile the one
+  // above it is the same, so keep showing it rather than flickering.
+  const [lastTrail, setLastTrail] = useState<Category[]>([]);
+  if (path.data && path.data !== lastTrail) setLastTrail(path.data);
+  const trail = path.data ?? lastTrail;
+  const opened = path.data?.at(-1);
+  const title = opened?.name ?? params.name ?? 'Category';
+  const ancestors = trail.slice(0, -1);
+  const parentId: string | null | undefined =
+    params.parent ?? (path.data ? (path.data.at(-2)?.code ?? null) : path.error ? null : trail.at(-2)?.code);
+
+  const hasChildren = (own.data?.items.length ?? 0) > 0;
+  const view: 'browse' | 'products' | 'deciding' | 'error' =
+    params.kids === '0'
+      ? 'products'
+      : params.kids === '1'
+        ? // trust the link until the answer arrives; a group whose sub-categories are all hidden shows its products
+          own.loading || own.error || hasChildren
+          ? 'browse'
+          : 'products'
+        : own.loading
+          ? 'deciding'
+          : own.error
+            ? 'error'
+            : hasChildren
+              ? 'browse'
+              : 'products';
+
+  if (view === 'browse') {
+    return <CategoryBrowse id={id} title={title} ancestors={ancestors} filters={params.f} />;
+  }
+  if (view === 'products') {
+    return (
+      <CategoryProducts
+        id={id}
+        title={title}
+        // products are looked up by name: the link's, else the path's once it arrives
+        productsName={params.name ?? opened?.name}
+        ancestors={ancestors}
+        parentId={parentId}
+        initialFilters={params.f}
+      />
+    );
   }
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
-      <PageTitle title={activeName || 'Category'} description={activeName ? `Shop ${activeName} online at TheBartanwala.` : undefined} />
       <ScreenHeader
-        title={activeName || 'Category'}
-        subtitle={list.loading ? 'Loading…' : `${list.items.length}${list.hasMore ? '+' : ''} products`}
+        title={title}
+        bordered={false}
         right={<HeaderButton icon={Icons.search} label="Search" onPress={() => router.push('/search')} />}
       />
-      <View style={[styles.body, isDesktop && [styles.bodyDesktop, { maxWidth: contentMax, borderColor: theme.border }]]}>
-        <ScrollView
-          style={[styles.rail, { width: railWidth, backgroundColor: theme.surface, borderRightColor: theme.border }]}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: CART_BAR_SPACE }}>
-          {categories.loading
-            ? Array.from({ length: 7 }, (_, i) => (
-                <View key={i} style={styles.railItem}>
-                  <Block width={52} height={52} radius={26} />
-                  <Block width={56} height={9} />
-                </View>
-              ))
-            : (categories.data ?? []).map((item, index) => {
-                const selected = item.code === activeCode;
-                return (
-                  <Pressable
-                    key={item.code}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected }}
-                    onPress={() => select(item.code)}
-                    style={({ hovered }) => [
-                      styles.railItem,
-                      isDesktop && styles.railItemDesktop,
-                      hovered && !selected && { backgroundColor: theme.surfaceMuted },
-                      selected && { backgroundColor: theme.primarySoft },
-                    ]}>
-                    {selected && <View style={[styles.railIndicator, { backgroundColor: theme.primary }]} />}
-                    <View style={[styles.railImage, { backgroundColor: TILE_TINTS[index % TILE_TINTS.length] }]}>
-                      <RemoteImage uri={item.image} width={44} radius={22} bordered />
-                    </View>
-                    <AppText
-                      variant={isDesktop ? 'bodyStrong' : 'micro'}
-                      color={selected ? 'primary' : isDesktop ? 'text' : 'textSecondary'}
-                      numberOfLines={2}
-                      style={isDesktop ? styles.flex : styles.railLabel}>
-                      {item.name}
-                    </AppText>
-                  </Pressable>
-                );
-              })}
-        </ScrollView>
-
-        <View style={styles.flex}>
-          <PagedProductGrid
-            list={list}
-            products={visible}
-            loadedCount={list.items.length}
-            width={gridWidth}
-            padding={Spacing.two + 2}
-            gap={Spacing.two + 2}
-            stickyHeader={
-              <View style={{ backgroundColor: theme.background }}>
-                <FilterBar filters={filters} onChange={setFilters} groups={filterOptions.data?.groups ?? []} sticky />
-              </View>
-            }
-            onClearFilters={() => setFilters(EMPTY_FILTERS)}
-            emptyTitle="Nothing in this category yet"
-            bottomPadding={itemCount > 0 ? CART_BAR_SPACE + Spacing.four : Spacing.five}
-          />
+      <CategoryBreadcrumb ancestors={ancestors} current={title} />
+      {view === 'error' ? (
+        <ErrorState message={own.error ?? 'Something went wrong.'} onRetry={own.reload} />
+      ) : (
+        <View style={styles.skeleton}>
+          <TileGridSkeleton tileWidth={(contentWidth - Spacing.three * 2) / 3} count={9} />
         </View>
-      </View>
-      <CartBar />
+      )}
     </View>
   );
 }
@@ -142,49 +119,7 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  body: {
-    flex: 1,
-    flexDirection: 'row',
-  },
-  bodyDesktop: {
-    width: '100%',
-    alignSelf: 'center',
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderRightWidth: StyleSheet.hairlineWidth,
-  },
-  rail: {
-    flexGrow: 0,
-    borderRightWidth: StyleSheet.hairlineWidth,
-  },
-  railItem: {
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: Spacing.three - 4,
-    paddingHorizontal: Spacing.one,
-  },
-  railItemDesktop: {
-    flexDirection: 'row',
-    gap: Spacing.three - 4,
-    paddingHorizontal: Spacing.three - 4,
-    paddingVertical: Spacing.two,
-  },
-  railIndicator: {
-    position: 'absolute',
-    right: 0,
-    top: 8,
-    bottom: 8,
-    width: 3,
-    borderTopLeftRadius: 3,
-    borderBottomLeftRadius: 3,
-  },
-  railImage: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  railLabel: {
-    textAlign: 'center',
+  skeleton: {
+    padding: Spacing.three,
   },
 });

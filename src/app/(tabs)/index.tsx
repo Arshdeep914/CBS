@@ -23,6 +23,7 @@ import { useAsync } from '@/hooks/use-async';
 import { useTheme } from '@/hooks/use-theme';
 import { EMPTY_FILTERS, encodeFilters, type Filters } from '@/lib/filters';
 import { useLayout } from '@/lib/layout';
+import { categoryHref, prefetchCategory } from '@/lib/category-nav';
 import { shop } from '@/services';
 import type { Brand } from '@/services/types';
 import { isSignedIn } from '@/store/auth-gate';
@@ -56,10 +57,7 @@ export default function HomeScreen() {
     setFilterOpen(false);
     const category = categories.data?.find((c) => c.code === categoryCode);
     if (!category) return;
-    router.push({
-      pathname: '/category/[id]',
-      params: { id: category.code, name: category.name, f: encodeFilters(filters) },
-    });
+    router.push(categoryHref(category, { filters: encodeFilters(filters) }));
   }
   const sections = useAsync((signal) => shop.catalog.home(signal), [], { refetchOnFocus: true });
   const updating = categories.updating || brands.updating || sections.updating;
@@ -216,9 +214,8 @@ function CategoriesBlock({
               uri={category.image}
               tint={TILE_TINTS[index % TILE_TINTS.length]}
               width={tileWidth}
-              onPress={() =>
-                router.push({ pathname: '/category/[id]', params: { id: category.code, name: category.name } })
-              }
+              onPressIn={() => prefetchCategory(category)}
+              onPress={() => router.push(categoryHref(category))}
             />
           ))}
           {shown.length < list.length && (

@@ -43,7 +43,12 @@ export const ENDPOINTS = {
     FORGET_PASSWORD_OTP: 'api/pk/Customer/verify-forget-password-otp',
     VERIFY_CSRF: 'api/pk/Customer/verify-cs',
 
-    CATEGORY: 'api/pk/Customer/load/category',
+    /**
+     * Category tree (Website_Category_API_Flow.pdf), all GET and paged by cursor:
+     * `categories/roots`, `categories/{id}/children`, `categories/{id}/path`.
+     * Query: pageSize (1-200), cursor (the previous page's nextCursor), depth (0-2), childLimit (1-50).
+     */
+    CATEGORIES: 'api/pk/Customer/categories',
     DETAILS: 'api/pk/Customer/load/details',
     CATEGORY_PRODUCTS: 'api/pk/Customer/loadCategoryProducts',
     TAG_PRODUCTS: 'api/pk/Customer/loadTagWiseProducts',

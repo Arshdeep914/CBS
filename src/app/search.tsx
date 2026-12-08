@@ -21,7 +21,9 @@ import { useAsync } from '@/hooks/use-async';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
 import { useTheme } from '@/hooks/use-theme';
 import { useLayout } from '@/lib/layout';
+import { categoryHref, prefetchCategory } from '@/lib/category-nav';
 import { applyLocalFilters, EMPTY_FILTERS, type Filters } from '@/lib/filters';
+import { plural } from '@/lib/format';
 import { shop } from '@/services';
 import { useCartCount } from '@/store/cart';
 
@@ -54,7 +56,7 @@ function SectionList({ code, title }: { code: string; title: string }) {
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
-      <ScreenHeader title={title} subtitle={list.loading ? 'Loading…' : `${list.items.length}${list.hasMore ? '+' : ''} products`} />
+      <ScreenHeader title={title} subtitle={list.loading ? 'Loading…' : (list.hasMore ? `${list.items.length}+ products` : plural(list.items.length, 'product'))} />
       <PagedProductGrid
         list={list}
         products={visible}
@@ -352,9 +354,8 @@ function Discover({ recent, onPick, onClearRecent }: { recent: string[]; onPick:
                 uri={category.image}
                 tint={TILE_TINTS[index % TILE_TINTS.length]}
                 width={84}
-                onPress={() =>
-                  router.push({ pathname: '/category/[id]', params: { id: category.code, name: category.name } })
-                }
+                onPressIn={() => prefetchCategory(category)}
+                onPress={() => router.push(categoryHref(category))}
               />
             ))}
           </ScrollView>

@@ -74,12 +74,33 @@ export type ApiMarketplaceBrandPage = {
   hasMore: boolean;
 };
 
-export type ApiCategory = {
-  code: string;
+/** A category from the categories/* endpoints. */
+export type ApiWebCategory = {
+  categoryId: string;
+  parentId: string | null;
   name: string;
-  image?: string;
-  /** Small WEBP copy for cards and lists; falls back to the original address when none exists. */
-  thumbnailImage?: string | null;
+  slug?: string;
+  imageUrl?: string | null;
+  /** Small copy of imageUrl; the original address when there's no thumbnail. */
+  imageThumb?: string | null;
+  websiteImage?: string | null;
+  logoImage?: string | null;
+  level?: number;
+  /** Absent on `path` entries. */
+  childCount?: number;
+  hasChildren?: boolean;
+  /** Preview of sub-categories (up to childLimit, `depth` levels). */
+  children?: ApiWebCategory[] | null;
+};
+
+export type ApiWebCategoryPage = {
+  parentId: string | null;
+  items: ApiWebCategory[] | null;
+  pageSize: number;
+  hasMore: boolean;
+  nextCursor: string | null;
+  /** First page only. */
+  totalCount?: number | null;
 };
 
 export type ApiFilterHeader = {

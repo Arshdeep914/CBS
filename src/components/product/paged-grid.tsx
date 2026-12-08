@@ -9,6 +9,7 @@ import { Icons } from '@/components/ui/icon';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useLayout } from '@/lib/layout';
+import { plural } from '@/lib/format';
 import type { ProductSummary } from '@/services/types';
 
 type PagedList = {
@@ -99,7 +100,7 @@ export function PagedProductGrid({
     if (list.loadingMore || list.hasMore) {
       return products.length > 0 ? <ProductGridSkeleton {...layout} rows={list.loadingMore ? 2 : 1} /> : null;
     }
-    if (products.length > 0) return <EndOfList label={`That’s everything · ${products.length} products`} />;
+    if (products.length > 0) return <EndOfList label={`That’s everything · ${plural(products.length, 'product')}`} />;
     return null;
   }
 

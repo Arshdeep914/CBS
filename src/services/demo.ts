@@ -19,6 +19,7 @@ import type {
   Address,
   Cart,
   CartLine,
+  Category,
   HomeSection,
   Order,
   ProductBadge,
@@ -65,6 +66,24 @@ function summary(product: Product): ProductSummary {
 
 const categoryByName = (name: string) =>
   demoCategories.find((c) => c.name.toLowerCase() === name.toLowerCase());
+
+/** Demo categories as a two-level tree: each category and its sub-categories. */
+function demoRoot(c: (typeof demoCategories)[number]): Category {
+  const children = c.subcategories.map(
+    (sub): Category => ({ code: `${c.id}/${sub.id}`, name: sub.name, image: imageUrl(sub.image, 200), parentId: c.id, childCount: 0, children: [] }),
+  );
+  return { code: c.id, name: c.name, image: imageUrl(c.image, 200), parentId: null, childCount: children.length, children };
+}
+
+/** A sub-category name → its parent category and sub-category ids. */
+function subcategoryByName(name: string) {
+  const key = name.toLowerCase();
+  for (const c of demoCategories) {
+    const sub = c.subcategories.find((s) => s.name.toLowerCase() === key);
+    if (sub) return { categoryId: c.id, subcategoryId: sub.id };
+  }
+  return null;
+}
 
 /* ------------------------------------------------------------------ */
 /*  mutable demo state                                                 */
@@ -145,7 +164,28 @@ export const demoShop: ShopService = {
   catalog: {
     async categories() {
       await wait(300);
-      return demoCategories.map((c) => ({ code: c.id, name: c.name, image: imageUrl(c.image, 200) }));
+      return demoCategories.map(demoRoot);
+    },
+
+    async categoryPage(parentId, pageNo) {
+      await wait(250);
+      if (pageNo > 1) return { items: [], hasMore: false, totalCount: null };
+      if (!parentId) return { items: demoCategories.map(demoRoot), hasMore: false, totalCount: demoCategories.length };
+      const parent = demoCategories.find((c) => c.id === parentId);
+      const items = parent ? demoRoot(parent).children ?? [] : [];
+      return { items, hasMore: false, totalCount: items.length };
+    },
+
+    async categoryPath(id) {
+      await wait(150);
+      const [rootId, subId] = id.split('/');
+      const root = demoCategories.find((c) => c.id === rootId);
+      if (!root) throw new Error('This category is not available right now.');
+      const node = demoRoot(root);
+      const sub = subId ? node.children?.find((c) => c.code === id) : undefined;
+      // breadcrumb entries don't carry child counts (as in the live API)
+      const strip = ({ code, name, image, parentId }: Category): Category => ({ code, name, image, parentId });
+      return sub ? [strip(node), strip(sub)] : [strip(node)];
     },
 
     async brands() {
@@ -176,10 +216,11 @@ export const demoShop: ShopService = {
     async categoryProducts(category, pageNo, filters) {
       await wait();
       const cat = categoryByName(category);
+      const sub = cat ? null : subcategoryByName(category);
       const brandFilter = filters.filter((f) => f.code === 'BRAND').map((f) => f.value);
       const price = filters.find((f) => f.code === 'price')?.value.split('-').map(Number);
       const list = demoProducts
-        .filter((p) => !cat || p.categoryId === cat.id)
+        .filter((p) => (sub ? p.categoryId === sub.categoryId && p.subcategoryId === sub.subcategoryId : !cat || p.categoryId === cat.id))
         .filter((p) => brandFilter.length === 0 || brandFilter.includes(getBrand(p.brandId)?.name ?? ''))
         .filter((p) => !price || (p.price >= price[0] && p.price <= price[1]));
       return page(list.map(summary), pageNo);

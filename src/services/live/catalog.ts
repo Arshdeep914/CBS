@@ -4,7 +4,6 @@ import { ApiError, get, isCancel, post, resolveImageUrl, thumbnailUrl } from '@/
 import { ENDPOINTS } from '@/api/endpoints';
 import type {
   ApiBrandProduct,
-  ApiCategory,
   ApiFilters,
   ApiImage,
   ApiMarketplaceBrandPage,
@@ -13,11 +12,14 @@ import type {
   ApiProductGroup,
   ApiSellerPrice,
   ApiVariant,
+  ApiWebCategory,
+  ApiWebCategoryPage,
 } from '@/api/types';
 import type {
   Brand,
   CatalogFilters,
   Category,
+  CategoryPage,
   FilterSelection,
   HomeSection,
   ProductDetail,
@@ -204,7 +206,6 @@ const toApiFilters = (filters: FilterSelection[]) =>
 // Several screens want these on first paint, so each is fetched once and shared.
 // A failed request is forgotten (so the next call retries), and `{ fresh: true }`
 // (pull-to-refresh) replaces it with a new request.
-let categoriesRequest: Promise<Category[]> | null = null;
 let filtersRequest: Promise<ApiFilters | null> | null = null;
 let brandsRequest: Promise<Brand[]> | null = null;
 
@@ -253,6 +254,98 @@ function loadFilters(fresh = false) {
   return filtersRequest;
 }
 
+/* ------------------------------------------------------------------ */
+/*  category tree (categories/roots, /children, /path)                  */
+/* ------------------------------------------------------------------ */
+
+/** Top-level page size: enough to fill a screen of tiles. */
+const ROOT_PAGE_SIZE = 30;
+/** Sub-category page size, for the category page's rail. */
+const CHILD_PAGE_SIZE = 50;
+/** Sub-categories previewed under each item (images for image-less groups, third-level chips). */
+const CHILD_PREVIEW = 20;
+/** Pages are kept this long; the server clears its own cache when categories change. */
+const CATEGORY_TTL_MS = 5 * 60 * 1000;
+
+function toCategory(raw: ApiWebCategory): Category {
+  const children = (raw.children ?? []).filter((c) => c?.categoryId && c.name?.trim()).map(toCategory);
+  const own = thumbnailUrl(raw.imageThumb, raw.imageUrl || raw.websiteImage || raw.logoImage);
+  return {
+    code: raw.categoryId,
+    name: raw.name.trim(),
+    // a group without its own picture borrows its first sub-category's, so tiles aren't blank
+    image: own ?? children.find((c) => c.image)?.image ?? null,
+    parentId: raw.parentId ?? null,
+    childCount: typeof raw.childCount === 'number' ? raw.childCount : undefined,
+    children,
+  };
+}
+
+const categoryUrl = (parentId: string | null) =>
+  parentId ? `${ENDPOINTS.CUSTOMER.CATEGORIES}/${encodeURIComponent(parentId)}/children` : `${ENDPOINTS.CUSTOMER.CATEGORIES}/roots`;
+
+type CachedPage = { at: number; request: Promise<{ page: CategoryPage; nextCursor: string | null }> };
+const pageCache = new Map<string, CachedPage>();
+/** Per list: the cursor that fetches each page (`chain[n - 1]` fetches page n; page 1's is ''). */
+const cursorChains = new Map<string, string[]>();
+
+/**
+ * The API pages by cursor, while the app's lists count pages 1, 2, 3…; the
+ * cursor each page returns is remembered so the next page can be asked for.
+ */
+async function fetchCategoryPage(parentId: string | null, page: number, fresh: boolean, signal?: AbortSignal): Promise<CategoryPage> {
+  const pageSize = parentId ? CHILD_PAGE_SIZE : ROOT_PAGE_SIZE;
+  const listKey = `${parentId ?? 'root'}|${pageSize}`;
+  if (fresh && page === 1) {
+    cursorChains.delete(listKey);
+    for (const key of pageCache.keys()) if (key.startsWith(`${listKey}|`)) pageCache.delete(key);
+  }
+  const chain = cursorChains.get(listKey) ?? [''];
+  cursorChains.set(listKey, chain);
+
+  // normally the previous page was just read; if not, read forward to it
+  while (chain.length < page) {
+    const before = chain.length;
+    await fetchCategoryPage(parentId, before, false, signal);
+    // that page had no next cursor: there is no page `page`
+    if (chain.length === before) return { items: [], hasMore: false, totalCount: null };
+  }
+  const cursor = chain[page - 1];
+
+  const cacheKey = `${listKey}|${cursor}`;
+  const cached = pageCache.get(cacheKey);
+  let entry = cached && Date.now() - cached.at < CATEGORY_TTL_MS ? cached : null;
+  if (!entry) {
+    const request = get<ApiWebCategoryPage | null>(
+      categoryUrl(parentId),
+      // not tied to one screen's signal: the result is cached and shared
+      { params: { pageSize, depth: 1, childLimit: CHILD_PREVIEW, ...(cursor ? { cursor } : {}) } },
+      // 101: no sub-categories (a bottom-level category) — an empty page, not an error
+      { accept: [101] },
+    ).then((data) => ({
+      page: {
+        items: (data?.items ?? []).filter((c) => c?.categoryId && c.name?.trim()).map(toCategory),
+        hasMore: Boolean(data?.hasMore && data.nextCursor),
+        totalCount: typeof data?.totalCount === 'number' ? data.totalCount : null,
+      },
+      nextCursor: data?.hasMore ? (data.nextCursor ?? null) : null,
+    }));
+    entry = { at: Date.now(), request };
+    pageCache.set(cacheKey, entry);
+    request.catch(() => {
+      if (pageCache.get(cacheKey) === entry) pageCache.delete(cacheKey);
+    });
+  }
+
+  const { page: result, nextCursor } = await entry.request;
+  if (signal?.aborted) throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
+  if (nextCursor) chain[page] = nextCursor;
+  return result;
+}
+
+/** Where each category sits (its ancestors), kept like the pages above. */
+const pathCache = new Map<string, { at: number; request: Promise<Category[]> }>();
+
 const dedupeBy = <T>(items: T[], key: (item: T) => string) => {
   const seen = new Set<string>();
   return items.filter((item) => {
@@ -268,25 +361,37 @@ const dedupeBy = <T>(items: T[], key: (item: T) => string) => {
 /* ------------------------------------------------------------------ */
 
 export const liveCatalog: ShopService['catalog'] = {
-  categories(options) {
-    if (options?.fresh || !categoriesRequest) {
-      const request: Promise<Category[]> = get<ApiCategory[]>(ENDPOINTS.CUSTOMER.CATEGORY)
-        .then((data) =>
-          dedupeBy(
-            (Array.isArray(data) ? data : [])
-              .filter((c) => c?.code && c.name?.trim())
-              // tiles are small: use the thumbnail
-              .map((c) => ({ code: c.code, name: c.name.trim(), image: thumbnailUrl(c.thumbnailImage, c.image) })),
-            (c) => c.name,
-          ),
-        )
-        .catch((err) => {
-          if (categoriesRequest === request) categoriesRequest = null;
+  async categories(options) {
+    const page = await fetchCategoryPage(null, 1, Boolean(options?.fresh));
+    return page.items;
+  },
+
+  categoryPage(parentId, page, options) {
+    return fetchCategoryPage(parentId, page, Boolean(options?.fresh), options?.signal);
+  },
+
+  async categoryPath(id, signal) {
+    const cached = pathCache.get(id);
+    let entry = cached && Date.now() - cached.at < CATEGORY_TTL_MS ? cached : null;
+    if (!entry) {
+      // not tied to one screen's signal: the result is cached and shared
+      const request = get<ApiWebCategory[] | null>(`${ENDPOINTS.CUSTOMER.CATEGORIES}/${encodeURIComponent(id)}/path`)
+        .then((data) => (Array.isArray(data) ? data : []).filter((c) => c?.categoryId && c.name?.trim()).map(toCategory))
+        .catch((err: unknown) => {
+          // 102 "Invalid category.": unknown or hidden
+          if (err instanceof ApiError) throw new ApiError('This category is not available right now.');
           throw err;
         });
-      categoriesRequest = request;
+      entry = { at: Date.now(), request };
+      pathCache.set(id, entry);
+      const mine = entry;
+      request.catch(() => {
+        if (pathCache.get(id) === mine) pathCache.delete(id);
+      });
     }
-    return categoriesRequest;
+    const path = await entry.request;
+    if (signal?.aborted) throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
+    return path;
   },
 
   /** Marketplace/Brands, fetched once and shared by Home, Search and the Brands tab. */

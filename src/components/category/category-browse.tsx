@@ -1,15 +1,16 @@
 import { router } from 'expo-router';
 import { useMemo, useRef } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { CategoryBreadcrumb } from '@/components/category/category-breadcrumb';
-import { CategoryArt, CategoryCard, CategoryCardsSkeleton, SeeAllCard } from '@/components/category/category-card';
+import { cardHeight, CategoryHero, CategoryTileCard, GroupRow } from '@/components/category/browse-parts';
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
+import { Block } from '@/components/product/skeletons';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
-import { Icon, Icons } from '@/components/ui/icon';
+import { Icons } from '@/components/ui/icon';
 import { HeaderButton, ScreenHeader } from '@/components/ui/screen-header';
-import { AppText } from '@/components/ui/text';
 import { PageTitle } from '@/components/web/page-title';
 import { Radius, Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
@@ -32,16 +33,16 @@ type CategoryBrowseProps = {
 };
 
 type Row =
-  /** A sub-category that has its own: a section with a swipeable row of them. */
-  | { kind: 'group'; key: string; category: Category }
-  /** Bottom-level sub-categories: a row of the grid. */
-  | { kind: 'tiles'; key: string; items: Category[] }
-  | { kind: 'heading'; key: string; title: string };
+  | { kind: 'hero'; key: 'hero' }
+  /** Bottom-level sub-categories: a row of cards. */
+  | { kind: 'grid'; key: string; items: Category[] }
+  /** A sub-category with its own: its card and a tray of them, on a row of its own. */
+  | { kind: 'group'; key: string; category: Category };
 
 const PAGE_PADDING = Spacing.three;
 const GRID_GAP = Spacing.two + 2;
-/** Cards in a section's swipeable row. */
-const RAIL_CARD = 108;
+/** Rows faded in on first show; later ones simply appear (keeps scrolling light). */
+const ANIMATED_ROWS = 6;
 
 /**
  * Matches the API's sub-category page size (see the catalog service). Each
@@ -53,12 +54,14 @@ const ARRANGE_CHUNK = 50;
 /**
  * A category's sub-categories, to drill down until the products.
  *
- * Products always sit on the bottom-level categories, so every tap here
- * either goes one level deeper or reaches products:
- * - bottom-level sub-categories are a grid of picture cards (one tap to products);
- * - those with their own are sections, each with a swipeable row of what's
- *   inside, so shoppers can skip a level, and "See all".
- * Loaded a page at a time and virtualised, so hundreds of sub-categories stay smooth.
+ *   hero         — name on its colour, a fan of pictures
+ *   grid         — every sub-category the same card, three to a row on phones
+ *   group rows   — last: each sub-category with its own on a row of its own,
+ *                  its card beside a tray of its sub-categories to swipe through
+ *
+ * Products always sit on the bottom-level categories, so every tap either
+ * reaches products or goes one level deeper. Loaded a page at a time and
+ * virtualised, so hundreds of sub-categories stay smooth.
  */
 export function CategoryBrowse({ id, title, ancestors, filters }: CategoryBrowseProps) {
   const theme = useTheme();
@@ -75,10 +78,11 @@ export function CategoryBrowse({ id, title, ancestors, filters }: CategoryBrowse
   const first = useAsync((signal) => shop.catalog.categoryPage(id, 1, { signal }), [id]);
   const total = first.data?.totalCount ?? (list.hasMore ? null : list.items.length);
 
-  const columns = contentWidth <= 480 ? 3 : contentWidth <= 768 ? 4 : contentWidth <= 1100 ? 6 : 7;
+  const columns = contentWidth <= 480 ? 3 : contentWidth <= 768 ? 4 : contentWidth <= 960 ? 5 : 7;
   const cardWidth = Math.floor((contentWidth - PAGE_PADDING * 2 - GRID_GAP * (columns - 1)) / columns);
 
-  const rows = useMemo(() => buildRows(list.items, columns, title), [list.items, columns, title]);
+  const rows = useMemo(() => buildRows(list.items, columns), [list.items, columns]);
+  const rowWidth = contentWidth - PAGE_PADDING * 2;
 
   const count = list.loading
     ? 'Loading…'
@@ -86,7 +90,43 @@ export function CategoryBrowse({ id, title, ancestors, filters }: CategoryBrowse
       ? plural(total, 'category', 'categories')
       : `${list.items.length}+ categories`;
 
-  const open = (category: Category) => openCategory(category, { filters, parentId: category.parentId ?? id });
+  const open = (category: Category, parentId: string = id) => openCategory(category, { filters, parentId });
+
+  function renderRow(row: Row) {
+    switch (row.kind) {
+      case 'hero':
+        return <CategoryHero title={title} items={list.items} width={contentWidth} />;
+      case 'grid':
+        return (
+          <View style={styles.gridRow}>
+            {row.items.map((category) => (
+              <CategoryTileCard
+                key={category.code}
+                category={category}
+                width={cardWidth}
+                onPressIn={() => prefetchCategory(category)}
+                onPress={() => open(category)}
+              />
+            ))}
+          </View>
+        );
+      case 'group':
+        return (
+          <View style={styles.rowPad}>
+            <GroupRow
+              category={row.category}
+              width={cardWidth}
+              rowWidth={rowWidth}
+              gap={GRID_GAP + 4}
+              onOpen={() => open(row.category)}
+              // its parent is the group: the products page can show its siblings at once
+              onOpenChild={(child) => open(child, row.category.code)}
+              onPrefetch={prefetchCategory}
+            />
+          </View>
+        );
+    }
+  }
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
@@ -102,36 +142,16 @@ export function CategoryBrowse({ id, title, ancestors, filters }: CategoryBrowse
       <FlatList
         data={list.loading || (list.error && list.items.length === 0) ? [] : rows}
         keyExtractor={(row) => row.key}
-        renderItem={({ item: row }) => {
-          if (row.kind === 'heading') {
-            return (
-              <AppText variant="subheading" style={styles.heading}>
-                {row.title}
-              </AppText>
-            );
-          }
-          if (row.kind === 'tiles') {
-            return (
-              <View style={styles.gridRow}>
-                {row.items.map((category) => (
-                  <CategoryCard
-                    key={category.code}
-                    category={category}
-                    width={cardWidth}
-                    onPressIn={() => prefetchCategory(category)}
-                    onPress={() => open(category)}
-                  />
-                ))}
-              </View>
-            );
-          }
-          return <GroupSection category={row.category} onOpen={open} />;
-        }}
+        renderItem={({ item, index }) =>
+          index < ANIMATED_ROWS ? (
+            <Animated.View entering={FadeInDown.duration(260).delay(index * 45)}>{renderRow(item)}</Animated.View>
+          ) : (
+            renderRow(item)
+          )
+        }
         ListEmptyComponent={
           list.loading ? (
-            <View style={styles.skeleton}>
-              <CategoryCardsSkeleton columns={columns} width={cardWidth} gap={GRID_GAP} rows={3} />
-            </View>
+            <BrowseSkeleton columns={columns} cardWidth={cardWidth} />
           ) : list.error ? (
             <ErrorState message={list.error} onRetry={list.retry} />
           ) : (
@@ -142,14 +162,16 @@ export function CategoryBrowse({ id, title, ancestors, filters }: CategoryBrowse
         onEndReachedThreshold={0.6}
         ListFooterComponent={
           list.loadingMore ? (
-            <View style={styles.skeleton}>
-              <CategoryCardsSkeleton columns={columns} width={cardWidth} gap={GRID_GAP} rows={1} />
+            <View style={styles.gridRow}>
+              {Array.from({ length: columns }, (_, i) => (
+                <Block key={i} width={cardWidth} height={cardHeight(cardWidth)} radius={Radius.md} />
+              ))}
             </View>
           ) : list.error && list.items.length > 0 ? (
             <ErrorState compact message={list.error} onRetry={list.retry} />
           ) : null
         }
-        initialNumToRender={6}
+        initialNumToRender={8}
         windowSize={7}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -175,76 +197,39 @@ export function CategoryBrowse({ id, title, ancestors, filters }: CategoryBrowse
 }
 
 /**
- * Within each page: bottom-level sub-categories first, as a grid (one tap to
- * products), then those with their own sub-categories, as sections.
- * Otherwise in API order.
+ * The hero, then within each page of sub-categories: the bottom-level ones
+ * as rows of cards, then each with its own on a row of its own.
  */
-function buildRows(items: Category[], columns: number, title: string): Row[] {
-  const rows: Row[] = [];
+function buildRows(items: Category[], columns: number): Row[] {
+  if (items.length === 0) return [];
+  const rows: Row[] = [{ kind: 'hero', key: 'hero' }];
   for (let start = 0; start < items.length; start += ARRANGE_CHUNK) {
     const chunk = items.slice(start, start + ARRANGE_CHUNK);
     const tiles = chunk.filter((c) => (c.childCount ?? 0) === 0);
-    const groups = chunk.filter((c) => (c.childCount ?? 0) > 0);
-    if (tiles.length > 0) {
-      // a grid after sections gets a heading, so it doesn't read as part of the last one
-      if (rows.at(-1)?.kind === 'group') rows.push({ kind: 'heading', key: `h-${tiles[0].code}`, title: `More in ${title}` });
-      for (let i = 0; i < tiles.length; i += columns) {
-        rows.push({ kind: 'tiles', key: `t-${tiles[i].code}`, items: tiles.slice(i, i + columns) });
-      }
+    for (let i = 0; i < tiles.length; i += columns) {
+      rows.push({ kind: 'grid', key: `g-${tiles[i].code}`, items: tiles.slice(i, i + columns) });
     }
-    for (const category of groups) rows.push({ kind: 'group', key: `g-${category.code}`, category });
+    for (const category of chunk) {
+      if ((category.childCount ?? 0) > 0) rows.push({ kind: 'group', key: `r-${category.code}`, category });
+    }
   }
   return rows;
 }
 
-/** A sub-category with its own: its name and picture, then a swipeable row of what's inside. */
-function GroupSection({ category, onOpen }: { category: Category; onOpen: (category: Category) => void }) {
-  const theme = useTheme();
-  const preview = category.children ?? [];
-  const total = Math.max(category.childCount ?? 0, preview.length);
-  const label = plural(total, 'category', 'categories');
-
+/** Placeholders shaped like the page: the hero, a title, then cards. */
+function BrowseSkeleton({ columns, cardWidth }: { columns: number; cardWidth: number }) {
   return (
-    <View style={[styles.section, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${category.name}, ${label}. See all`}
-        onPressIn={() => prefetchCategory(category)}
-        onPress={() => onOpen(category)}
-        style={({ pressed, hovered }) => [styles.sectionHeader, (pressed || hovered) && { opacity: 0.75 }]}>
-        <CategoryArt name={category.name} uri={category.image} size={46} radius={Radius.sm} />
-        <View style={styles.flex}>
-          <AppText variant="subheading" numberOfLines={1}>
-            {category.name}
-          </AppText>
-          <AppText variant="caption" color="textMuted" numberOfLines={1}>
-            {label}
-          </AppText>
-        </View>
-        <View style={[styles.seeAllPill, { backgroundColor: theme.primarySoft }]}>
-          <AppText variant="captionStrong" color="primary">
-            See all
-          </AppText>
-          <Icon name={Icons.chevronRight} color={theme.primary} size={10} weight="bold" />
-        </View>
-      </Pressable>
-
-      {preview.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
-          {preview.map((child) => (
-            <CategoryCard
-              key={child.code}
-              category={child}
-              width={RAIL_CARD}
-              onPressIn={() => prefetchCategory(child)}
-              // its parent is this section's category: the products page can show its siblings at once
-              onPress={() => onOpen({ ...child, parentId: category.code })}
-            />
+    <View>
+      <View style={styles.skeletonHero}>
+        <Block width="100%" height={128} radius={Radius.xl} />
+      </View>
+      {[0, 1].map((r) => (
+        <View key={r} style={styles.gridRow}>
+          {Array.from({ length: columns }, (_, i) => (
+            <Block key={i} width={cardWidth} height={cardHeight(cardWidth)} radius={Radius.md} />
           ))}
-          {/* the preview holds the first few; the rest are on the category's own page */}
-          {total > preview.length && <SeeAllCard count={total} width={RAIL_CARD} onPress={() => onOpen(category)} />}
-        </ScrollView>
-      )}
+        </View>
+      ))}
     </View>
   );
 }
@@ -256,45 +241,18 @@ const styles = StyleSheet.create({
   content: {
     paddingTop: Spacing.three,
   },
-  skeleton: {
-    paddingHorizontal: PAGE_PADDING,
-  },
-  heading: {
-    paddingHorizontal: PAGE_PADDING,
-    marginTop: Spacing.two,
-    marginBottom: Spacing.three - 4,
-  },
   gridRow: {
     flexDirection: 'row',
     gap: GRID_GAP,
     paddingHorizontal: PAGE_PADDING,
     marginBottom: GRID_GAP,
   },
-  section: {
-    marginHorizontal: PAGE_PADDING,
-    marginTop: Spacing.two,
-    marginBottom: Spacing.three - 4,
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
+  skeletonHero: {
+    paddingHorizontal: PAGE_PADDING,
+    marginBottom: Spacing.three,
   },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three - 4,
-    padding: Spacing.three - 4,
-  },
-  seeAllPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: Spacing.two + 2,
-    paddingVertical: 6,
-    borderRadius: Radius.pill,
-  },
-  rail: {
-    gap: Spacing.two + 2,
-    paddingHorizontal: Spacing.three - 4,
-    paddingBottom: Spacing.three - 4,
+  rowPad: {
+    paddingHorizontal: PAGE_PADDING,
+    marginBottom: GRID_GAP + 4,
   },
 });

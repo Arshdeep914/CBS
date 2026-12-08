@@ -16,47 +16,74 @@ type BrandCardProps = {
   width: number;
 };
 
+/** The logo stage is a little wider than tall: most logos are wide. */
+const ART_RATIO = 0.8;
+/** Name, then the product count and "Shop" pill. */
+const BODY_HEIGHT = 72;
+const PLATE_INSET = 10;
+
+/** A brand card's height for a given width (for skeletons and rows). */
+export function brandCardHeight(width: number) {
+  return Math.round(width * ART_RATIO) + BODY_HEIGHT;
+}
+
 /**
- * Brand tile: the logo large, filling a square, with the name and product count
- * beneath. Logos are shown whole (never cropped) on white, so square logos run
- * edge to edge and wide ones sit centred. Brands without a logo get a large
- * monogram on their colour instead.
+ * Brand tile: the logo on a white plate raised on a soft stage, so every logo
+ * (square or wide, with or without its own white box) sits the same way; then
+ * the name, how many products, and a "Shop" pill. Logos are drawn whole, never
+ * cropped. Brands without a logo get their monogram on their colour.
  */
 export function BrandCard({ brand, width }: BrandCardProps) {
   const theme = useTheme();
+  const artHeight = Math.round(width * ART_RATIO);
+  const count = brand.productCount ? plural(brand.productCount, 'product') : null;
 
   return (
     <ScalePressable
+      scaleTo={0.97}
       accessibilityRole="button"
-      accessibilityLabel={brand.productCount ? `${brand.name}, ${plural(brand.productCount, 'product')}` : brand.name}
+      accessibilityLabel={count ? `${brand.name}, ${count}` : brand.name}
       onPress={() => router.push({ pathname: '/brand/[name]', params: { name: brand.name } })}
-      style={[styles.card, { width, backgroundColor: theme.surface, borderColor: theme.border }]}>
-      <View style={[styles.art, { width, height: width }]}>
-        {brand.image ? (
-          <Image
-            source={{ uri: brand.image }}
-            contentFit="contain"
-            transition={180}
-            cachePolicy="memory-disk"
-            style={styles.fill}
-          />
-        ) : (
-          <Monogram name={brand.name} size={width} />
-        )}
-      </View>
-      <View style={[styles.body, { borderTopColor: theme.border }]}>
-        <View style={styles.text}>
-          <AppText variant="bodyStrong" numberOfLines={1}>
-            {brand.name}
-          </AppText>
-          <AppText variant="caption" color="textMuted" numberOfLines={1}>
-            {brand.productCount ? plural(brand.productCount, 'product') : 'Shop the range'}
-          </AppText>
-        </View>
-        <View style={[styles.go, { backgroundColor: theme.primarySoft }]}>
-          <Icon name={Icons.chevronRight} color={theme.primary} size={11} weight="bold" />
-        </View>
-      </View>
+      style={({ hovered }) => [
+        styles.card,
+        { width, backgroundColor: theme.surface, borderColor: hovered ? theme.primary : theme.border },
+      ]}>
+      {({ hovered }) => (
+        <>
+          <View style={[styles.stage, { height: artHeight, backgroundColor: theme.surfaceMuted }]}>
+            <View style={[styles.plate, brand.image ? styles.platePaper : null]}>
+              {brand.image ? (
+                <Image
+                  source={{ uri: brand.image }}
+                  contentFit="contain"
+                  transition={180}
+                  cachePolicy="memory-disk"
+                  style={styles.logo}
+                />
+              ) : (
+                <Monogram name={brand.name} size={artHeight - PLATE_INSET * 2} />
+              )}
+            </View>
+          </View>
+          <View style={styles.body}>
+            <AppText variant="bodyStrong" numberOfLines={1}>
+              {brand.name}
+            </AppText>
+            <View style={styles.footer}>
+              <AppText variant="caption" color="textMuted" numberOfLines={1} style={styles.count}>
+                {count ?? 'New range'}
+              </AppText>
+              {/* turns red on hover only: a tap on the card shouldn't flash it */}
+              <View style={[styles.shop, { backgroundColor: hovered ? theme.primary : theme.primarySoft }]}>
+                <AppText variant="captionStrong" color={hovered ? theme.onPrimary : 'primary'}>
+                  Shop
+                </AppText>
+                <Icon name={Icons.arrowForward} color={hovered ? theme.onPrimary : theme.primary} size={10} weight="bold" />
+              </View>
+            </View>
+          </View>
+        </>
+      )}
     </ScalePressable>
   );
 }
@@ -125,14 +152,52 @@ export function Monogram({ name, size }: { name: string; size: number }) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: Radius.md,
+    borderRadius: Radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
-    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 14px -8px rgba(0, 0, 0, 0.12)',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 18px -10px rgba(0, 0, 0, 0.14)',
   },
-  art: {
-    backgroundColor: '#FFFFFF',
+  stage: {
+    padding: PLATE_INSET,
+  },
+  plate: {
+    flex: 1,
+    borderRadius: Radius.md,
     overflow: 'hidden',
+  },
+  platePaper: {
+    backgroundColor: '#FFFFFF',
+    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.08)',
+  },
+  logo: {
+    position: 'absolute',
+    top: 10,
+    right: 12,
+    bottom: 10,
+    left: 12,
+  },
+  body: {
+    height: BODY_HEIGHT,
+    paddingHorizontal: Spacing.two + 4,
+    paddingTop: Spacing.two + 2,
+    paddingBottom: Spacing.two + 4,
+    justifyContent: 'space-between',
+  },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  count: {
+    flex: 1,
+  },
+  shop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 24,
+    paddingHorizontal: 10,
+    borderRadius: Radius.pill,
   },
   fill: {
     position: 'absolute',
@@ -151,18 +216,6 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: 'rgba(255, 255, 255, 0.13)',
   },
-  body: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    paddingHorizontal: Spacing.two + 2,
-    paddingVertical: Spacing.two + 2,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  text: {
-    flex: 1,
-    gap: 1,
-  },
   bubbleWrap: {
     alignItems: 'center',
     gap: Spacing.one + 2,
@@ -178,12 +231,5 @@ const styles = StyleSheet.create({
   bubbleName: {
     width: '100%',
     textAlign: 'center',
-  },
-  go: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

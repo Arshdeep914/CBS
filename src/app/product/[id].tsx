@@ -10,6 +10,7 @@ import { ProductRail } from '@/components/home/product-rail';
 import { AddButton } from '@/components/product/add-button';
 import { WishlistButton } from '@/components/product/wishlist-button';
 import { Price } from '@/components/product/price';
+import { ImageViewer } from '@/components/product/image-viewer';
 import { RemoteImage } from '@/components/product/product-image';
 import { RatingBadge } from '@/components/product/rating-badge';
 import { ProductDetailSkeleton } from '@/components/product/skeletons';
@@ -27,7 +28,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatINR } from '@/lib/format';
 import { useLayout } from '@/lib/layout';
 import { shop } from '@/services';
-import type { HomeSection, ProductDetail, ProductSummary } from '@/services/types';
+import type { HomeSection, ProductDetail, ProductSummary, Variant } from '@/services/types';
 import { requireSignIn } from '@/store/auth-gate';
 import { cartActions, useCartPending, useCartQuantity } from '@/store/cart';
 
@@ -85,6 +86,10 @@ function ProductView({ product, width }: { product: ProductDetail; width: number
   const [variantIndex, setVariantIndex] = useState(product.defaultVariantIndex);
   const [imageIndex, setImageIndex] = useState(0);
   const variant = product.variants[variantIndex] ?? product.variants[0];
+  // each variant's own specifications when the variants have them; the
+  // product-wide list (every variant's values together) only when none does
+  const specs = product.variants.some((v) => v.attributes.length > 0) ? variant.attributes : product.attributes;
+  const optionName = sharedOption(product.variants);
   const brandInfo = useBrand(product.brand);
   const imageHeight = Math.round(width * (isDesktop ? 1 : 0.92));
 
@@ -155,6 +160,13 @@ function ProductView({ product, width }: { product: ProductDetail; width: number
     />
   );
 
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerStart, setViewerStart] = useState(0);
+  function openViewer(index: number) {
+    setViewerStart(index);
+    setViewerOpen(true);
+  }
+
   function showImage(index: number) {
     setImageIndex(index);
     galleryRef.current?.scrollTo({ x: index * width, animated: true });
@@ -170,17 +182,30 @@ function ProductView({ product, width }: { product: ProductDetail; width: number
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={(e) => setImageIndex(Math.round(e.nativeEvent.contentOffset.x / width))}>
         {images.map((uri, index) => (
-          <RemoteImage
+          <Pressable
             key={uri ?? index}
-            uri={uri}
-            width={width}
-            height={imageHeight}
-            fit="contain"
-            dimmed={variant.isOutOfStock}
-            style={styles.galleryImage}
-          />
+            accessibilityRole="imagebutton"
+            accessibilityLabel={`Picture ${index + 1}, view full screen`}
+            disabled={!uri}
+            onPress={() => openViewer(index)}>
+            <RemoteImage uri={uri} width={width} height={imageHeight} fit="contain" dimmed={variant.isOutOfStock} style={styles.galleryImage} />
+          </Pressable>
         ))}
       </ScrollView>
+      {variant.images.length > 0 && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="View pictures full screen"
+          hitSlop={8}
+          onPress={() => openViewer(imageIndex)}
+          style={({ pressed, hovered }) => [
+            styles.zoomButton,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+            (pressed || hovered) && { borderColor: theme.primary },
+          ]}>
+          <Icon name={Icons.search} color={theme.text} size={16} weight="semibold" />
+        </Pressable>
+      )}
       {isDesktop ? (
         <View style={[styles.topBar, styles.topBarDesktop]}>
           <View />
@@ -213,6 +238,23 @@ function ProductView({ product, width }: { product: ProductDetail; width: number
         </View>
       )}
     </View>
+  );
+
+  const viewer = (
+    <ImageViewer
+      visible={viewerOpen}
+      images={variant.images}
+      thumbs={variant.thumbs}
+      index={viewerStart}
+      title={product.name}
+      onClose={() => setViewerOpen(false)}
+      // on closing, the page's gallery is already on the picture last looked at
+      // (a jump, not a slide: the page is still behind the closing viewer)
+      onIndexChange={(index) => {
+        setImageIndex(index);
+        galleryRef.current?.scrollTo({ x: index * width, animated: false });
+      }}
+    />
   );
 
   // a mouse can't swipe the gallery: thumbnails pick the picture instead
@@ -271,7 +313,7 @@ function ProductView({ product, width }: { product: ProductDetail; width: number
       {/* Variants */}
       {product.variants.length > 1 && (
         <View style={styles.block}>
-          <AppText variant="heading">Choose an option</AppText>
+          <AppText variant="heading">{optionName ? `Choose ${optionName}` : 'Choose an option'}</AppText>
           <View style={styles.variants}>
             {product.variants.map((v, index) => {
               const selected = index === variantIndex;
@@ -290,7 +332,7 @@ function ProductView({ product, width }: { product: ProductDetail; width: number
                     v.isOutOfStock && styles.variantSoldOut,
                   ]}>
                   <AppText variant="bodyStrong" color={selected ? 'primary' : 'text'} numberOfLines={1}>
-                    {v.label ?? `Option ${index + 1}`}
+                    {(optionName && v.option?.value) || v.label || `Option ${index + 1}`}
                   </AppText>
                   <AppText variant="caption" color="textSecondary">
                     {v.isOutOfStock ? 'Sold out' : formatINR(v.price)}
@@ -322,11 +364,11 @@ function ProductView({ product, width }: { product: ProductDetail; width: number
       )}
 
       {/* Specifications */}
-      {product.attributes.length > 0 && (
+      {specs.length > 0 && (
         <View style={styles.block}>
           <AppText variant="heading">Specifications</AppText>
           <View style={[styles.specs, { borderColor: theme.border }]}>
-            {product.attributes.map((attr, index) => (
+            {specs.map((attr, index) => (
               <View key={attr.name} style={[styles.specRow, { backgroundColor: index % 2 === 0 ? theme.surface : theme.background }]}>
                 <AppText variant="caption" color="textSecondary" style={styles.specLabel}>
                   {attr.name}
@@ -384,6 +426,7 @@ function ProductView({ product, width }: { product: ProductDetail; width: number
           </View>
           <SiteFooter />
         </ScrollView>
+        {viewer}
       </View>
     );
   }
@@ -404,8 +447,22 @@ function ProductView({ product, width }: { product: ProductDetail; width: number
       <View style={[styles.bottomBar, { backgroundColor: theme.surface, borderTopColor: theme.border, paddingBottom: insets.bottom + Spacing.two }]}>
         <View style={styles.bottomInner}>{purchase}</View>
       </View>
+      {viewer}
     </View>
   );
+}
+
+/**
+ * "capacity" when every variant has the same main attribute (`isPrimary`) and
+ * no two share a value: the chooser then reads "Choose capacity" with 24, 23.
+ * Otherwise null, and the variants go by their names.
+ */
+function sharedOption(variants: Variant[]) {
+  const name = variants[0]?.option?.name;
+  if (!name) return null;
+  const same = variants.every((v) => v.option?.name.toLowerCase() === name.toLowerCase());
+  const values = new Set(variants.map((v) => v.option?.value.toLowerCase()));
+  return same && values.size === variants.length ? name : null;
 }
 
 function FloatingBack() {
@@ -464,6 +521,17 @@ function Assurance({ icon, title, text, onPress }: { icon: IconName; title: stri
 }
 
 const styles = StyleSheet.create({
+  zoomButton: {
+    position: 'absolute',
+    right: Spacing.three,
+    bottom: Spacing.three,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   flex: {
     flex: 1,
   },

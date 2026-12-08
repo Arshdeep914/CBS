@@ -193,6 +193,19 @@ export const demoShop: ShopService = {
       return demoBrands.map((b) => ({ name: b.name }));
     },
 
+    async brandPage(page) {
+      await wait(200);
+      // the demo has a handful of brands: all on page 1
+      return page === 1
+        ? { items: demoBrands.map((b) => ({ name: b.name })), hasMore: false, totalCount: demoBrands.length }
+        : { items: [], hasMore: false, totalCount: null };
+    },
+
+    async brand(name) {
+      const found = demoBrands.find((b) => b.name.toLowerCase() === name.trim().toLowerCase());
+      return found ? { name: found.name } : null;
+    },
+
     async filters() {
       await wait(200);
       return {
@@ -284,6 +297,8 @@ export const demoShop: ShopService = {
             available: p.stock === 'low-stock' ? 3 : null,
             images: p.images.map((key) => imageUrl(key, 900)),
             thumbs: p.images.map((key) => imageUrl(key, 200)),
+            attributes: [],
+            option: null,
           },
         ],
         defaultVariantIndex: 0,

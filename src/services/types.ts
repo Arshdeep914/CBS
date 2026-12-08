@@ -47,6 +47,13 @@ export type CategoryPageOptions = CacheOptions & {
   signal?: AbortSignal;
 };
 
+export type BrandPage = {
+  items: Brand[];
+  hasMore: boolean;
+  /** How many brands there are in all, when the API says. */
+  totalCount: number | null;
+};
+
 export type Brand = {
   name: string;
   /** Full-size logo, for brand tiles and the brand page. Most are small files. */
@@ -92,6 +99,13 @@ export type Variant = {
   images: string[];
   /** Small copies of `images`, same order: for thumbnail strips and cart/wishlist rows. */
   thumbs: string[];
+  /** This variant's own specifications ("Set: 24-Piece"); empty when it has none. */
+  attributes: { name: string; values: string[] }[];
+  /**
+   * The attribute the backend marks as the one that tells variants apart
+   * (`isPrimary`), e.g. capacity: 24 — what the option chooser shows.
+   */
+  option: { name: string; value: string } | null;
 };
 
 export type ProductDetail = {
@@ -101,6 +115,10 @@ export type ProductDetail = {
   rating: number;
   reviewCount: number;
   description: string[];
+  /**
+   * Specifications for the whole product, for when its variants don't have
+   * their own. When any variant does, the page shows the chosen variant's.
+   */
   attributes: { name: string; values: string[] }[];
   /** At least one. */
   variants: Variant[];
@@ -224,7 +242,16 @@ export type ShopService = {
     categoryPage(parentId: string | null, page: number, options?: CategoryPageOptions): Promise<CategoryPage>;
     /** The category and every category above it, top level first (for breadcrumbs). */
     categoryPath(id: string, signal?: AbortSignal): Promise<Category[]>;
+    /**
+     * The first page of brands (A–Z), shared app-wide: Home, Search and the
+     * first page of the Brands tab are one request. Not every brand: the
+     * Brands tab reads the rest with `brandPage`.
+     */
     brands(options?: CacheOptions): Promise<Brand[]>;
+    /** Page `page` (from 1) of all brands, A–Z, for "load more" lists. */
+    brandPage(page: number, options?: CategoryPageOptions): Promise<BrandPage>;
+    /** One brand's details (logo, product count) by name; null when it isn't listed. */
+    brand(name: string): Promise<Brand | null>;
     filters(options?: CacheOptions): Promise<CatalogFilters>;
     home(signal?: AbortSignal): Promise<HomeSection[]>;
     categoryProducts(category: string, page: number, filters: FilterSelection[], signal?: AbortSignal): Promise<ProductSummary[]>;

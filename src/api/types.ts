@@ -163,11 +163,23 @@ export type ApiVariant = {
   /** absent on sparse catalogue rows — always guard before reading */
   sellerPrice?: ApiSellerPrice | null;
   sellers?: ApiSellerPrice[];
+  /** This variation's own specifications ("Set: 24-Piece"). */
+  variationAttributes?: ApiVariationAttribute[] | null;
+};
+
+export type ApiVariationAttribute = {
+  attributeName?: string | null;
+  value?: string | null;
+  isPrimary?: boolean;
 };
 
 export type ApiProductDetail = {
   product: ApiVariant;
   variations: ApiVariant[];
+  /**
+   * Every value of every attribute across all the variations together (a
+   * summary for filters), not one variation's: those are `variationAttributes`.
+   */
   attributes: { name: string; details: { name: string }[] }[];
 };
 

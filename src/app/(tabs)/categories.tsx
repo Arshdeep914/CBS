@@ -85,7 +85,7 @@ export default function CategoriesScreen() {
         ListEmptyComponent={
           categories.loading ? (
             <View style={styles.skeleton}>
-              <CategoryCardsSkeleton feature columns={columns} width={cardWidth} gap={GAP} rows={3} />
+              <CategoryCardsSkeleton columns={columns} width={cardWidth} gap={GAP} rows={3} />
             </View>
           ) : categories.error ? (
             <ErrorState message={categories.error} onRetry={categories.retry} />
@@ -98,7 +98,7 @@ export default function CategoriesScreen() {
         ListFooterComponent={
           categories.loadingMore ? (
             <View style={styles.skeleton}>
-              <CategoryCardsSkeleton feature columns={columns} width={cardWidth} gap={GAP} rows={1} />
+              <CategoryCardsSkeleton columns={columns} width={cardWidth} gap={GAP} rows={1} />
             </View>
           ) : categories.error && categories.items.length > 0 ? (
             <ErrorState compact message={categories.error} onRetry={categories.retry} />

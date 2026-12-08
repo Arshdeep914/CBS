@@ -12,11 +12,13 @@ import type {
   ApiProductGroup,
   ApiSellerPrice,
   ApiVariant,
+  ApiVariationAttribute,
   ApiWebCategory,
   ApiWebCategoryPage,
 } from '@/api/types';
 import type {
   Brand,
+  BrandPage,
   CatalogFilters,
   Category,
   CategoryPage,
@@ -143,6 +145,26 @@ function pickSeller(variant: ApiVariant): ApiSellerPrice | null {
   return sellers.find((s) => !s.isOutOfStock) ?? sellers[0] ?? null;
 }
 
+/** A variation's own attributes, as name → values, in the order sent. */
+function variationSpecs(rows: ApiVariationAttribute[] | null | undefined) {
+  const specs: { name: string; values: string[] }[] = [];
+  for (const row of rows ?? []) {
+    const name = row.attributeName?.trim();
+    const value = row.value?.trim();
+    if (!name || !value) continue;
+    const spec = specs.find((s) => s.name.toLowerCase() === name.toLowerCase());
+    if (!spec) specs.push({ name, values: [value] });
+    else if (!spec.values.includes(value)) spec.values.push(value);
+  }
+  return specs;
+}
+
+/** The attribute marked as telling this variation apart from the others. */
+function primaryOption(rows: ApiVariationAttribute[] | null | undefined) {
+  const row = (rows ?? []).find((r) => r.isPrimary && r.attributeName?.trim() && r.value?.trim());
+  return row ? { name: row.attributeName!.trim(), value: row.value!.trim() } : null;
+}
+
 function toDetail(data: ApiProductDetail, routeId: string): ProductDetail {
   const base = data.product;
   const rows = data.variations?.length ? data.variations : [base];
@@ -169,6 +191,8 @@ function toDetail(data: ApiProductDetail, routeId: string): ProductDetail {
         available: null,
         images: images.map((img) => img.full),
         thumbs: images.map((img) => img.thumb),
+        attributes: variationSpecs(row.variationAttributes),
+        option: primaryOption(row.variationAttributes),
       },
     ];
   });
@@ -207,37 +231,55 @@ const toApiFilters = (filters: FilterSelection[]) =>
 // A failed request is forgotten (so the next call retries), and `{ fresh: true }`
 // (pull-to-refresh) replaces it with a new request.
 let filtersRequest: Promise<ApiFilters | null> | null = null;
-let brandsRequest: Promise<Brand[]> | null = null;
+/** Page 1 of the brands: Home, Search and the Brands tab all start with it. */
+let firstBrandPage: Promise<BrandPage> | null = null;
+/** Brands looked up by name (`useBrand`) that weren't on the first page. */
+const brandLookups = new Map<string, Promise<Brand | null>>();
 
-/** The server's largest page; the store has far fewer brands, so this is normally one request. */
+/**
+ * Brands per page: the server's largest, so the first page (all launch
+ * needs) is one request and the Brands tab rarely needs another.
+ */
 const BRAND_PAGE_SIZE = 100;
-/** Safety stop, in case `hasMore` never turns false. */
-const MAX_BRAND_PAGES = 20;
 
-/** Every brand that has products to show, A–Z. */
-async function fetchAllBrands(): Promise<Brand[]> {
-  const brands: Brand[] = [];
-  for (let page = 1; page <= MAX_BRAND_PAGES; page++) {
-    const data = await post<ApiMarketplaceBrandPage>(
-      ENDPOINTS.MARKETPLACE.BRANDS,
-      { pageNo: page, pageSize: BRAND_PAGE_SIZE, searchText: '', onlyWithProducts: true },
-      {},
-      // an empty store may answer "no records" rather than an empty list
-      { accept: [101, 102] },
-    );
-    for (const item of data?.items ?? []) {
-      const name = (item?.name ?? '').trim();
-      if (!name) continue;
-      brands.push({
-        name,
-        image: resolveImageUrl(item.websiteImage || item.logoUrl),
-        thumb: thumbnailUrl(item.websiteImageThumb, item.websiteImage || item.logoUrl),
-        productCount: Number(item.productCount) || 0,
-      });
-    }
-    if (!data?.hasMore) break;
+/** One page of the brands that have products to show, A–Z (the server sorts them). */
+async function requestBrandPage(page: number, searchText = '', signal?: AbortSignal): Promise<BrandPage> {
+  const data = await post<ApiMarketplaceBrandPage>(
+    ENDPOINTS.MARKETPLACE.BRANDS,
+    { pageNo: page, pageSize: BRAND_PAGE_SIZE, searchText, onlyWithProducts: true },
+    { signal },
+    // an empty store or a page past the end may answer "no records" rather than an empty list
+    { accept: [101, 102] },
+  );
+  const items: Brand[] = [];
+  for (const item of data?.items ?? []) {
+    const name = (item?.name ?? '').trim();
+    if (!name) continue;
+    items.push({
+      name,
+      image: resolveImageUrl(item.websiteImage || item.logoUrl),
+      thumb: thumbnailUrl(item.websiteImageThumb, item.websiteImage || item.logoUrl),
+      productCount: Number(item.productCount) || 0,
+    });
   }
-  return dedupeBy(brands, (b) => b.name).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  return {
+    items: dedupeBy(items, (b) => b.name),
+    hasMore: Boolean(data?.hasMore),
+    totalCount: typeof data?.totalCount === 'number' ? data.totalCount : null,
+  };
+}
+
+function loadFirstBrandPage(fresh = false) {
+  if (fresh || !firstBrandPage) {
+    const request = requestBrandPage(1).catch((err) => {
+      // only forget it if a newer request hasn't replaced it meanwhile
+      if (firstBrandPage === request) firstBrandPage = null;
+      throw err;
+    });
+    firstBrandPage = request;
+    if (fresh) brandLookups.clear();
+  }
+  return firstBrandPage;
 }
 
 function loadFilters(fresh = false) {
@@ -394,16 +436,35 @@ export const liveCatalog: ShopService['catalog'] = {
     return path;
   },
 
-  /** Marketplace/Brands, fetched once and shared by Home, Search and the Brands tab. */
-  brands(options) {
-    if (options?.fresh || !brandsRequest) {
-      const request: Promise<Brand[]> = fetchAllBrands().catch((err) => {
-        if (brandsRequest === request) brandsRequest = null;
-        throw err;
+  async brands(options) {
+    return (await loadFirstBrandPage(options?.fresh)).items;
+  },
+
+  async brandPage(page, options) {
+    if (page > 1) return requestBrandPage(page, '', options?.signal);
+    // page 1 is shared (not tied to one screen's signal)
+    const first = await loadFirstBrandPage(options?.fresh);
+    if (options?.signal?.aborted) throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
+    return first;
+  },
+
+  async brand(name) {
+    const key = name.trim().toLowerCase();
+    if (!key) return null;
+    const match = (list: Brand[]) => list.find((b) => b.name.toLowerCase() === key) ?? null;
+    // most lookups are answered by the first page, already loaded at launch
+    const listed = match((await loadFirstBrandPage().catch(() => null))?.items ?? []);
+    if (listed) return listed;
+    let lookup = brandLookups.get(key);
+    if (!lookup) {
+      lookup = requestBrandPage(1, name.trim()).then((page) => match(page.items));
+      brandLookups.set(key, lookup);
+      const mine = lookup;
+      lookup.catch(() => {
+        if (brandLookups.get(key) === mine) brandLookups.delete(key);
       });
-      brandsRequest = request;
     }
-    return brandsRequest;
+    return lookup;
   },
 
   async filters(options): Promise<CatalogFilters> {

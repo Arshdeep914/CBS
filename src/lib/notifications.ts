@@ -107,39 +107,6 @@ export async function requestPermission(): Promise<PermissionState> {
 }
 
 /* ------------------------------------------------------------------ */
-/*  local notifications (stage 1 testing)                              */
-/* ------------------------------------------------------------------ */
-
-export type LocalNotification = {
-  title: string;
-  body: string;
-  target: NotificationTarget;
-  channel: (typeof CHANNELS)[keyof typeof CHANNELS];
-};
-
-/** Shows `notification` after `seconds`, so there's time to leave the app and see it arrive. */
-export async function scheduleLocalNotification({ title, body, target, channel }: LocalNotification, seconds = 5) {
-  if (!notificationsSupported) throw new Error('Notifications aren’t available on web.');
-  if ((await requestPermission()) !== 'granted') {
-    throw new Error('Notifications are turned off for TheBartanwala. Allow them in your phone’s settings.');
-  }
-  return Notifications.scheduleNotificationAsync({
-    content: {
-      title,
-      body,
-      data: target,
-      sound: 'default',
-      color: '#D9161C',
-    },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-      seconds,
-      channelId: channel,
-    },
-  });
-}
-
-/* ------------------------------------------------------------------ */
 /*  taps                                                               */
 /* ------------------------------------------------------------------ */
 

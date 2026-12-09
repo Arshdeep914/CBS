@@ -35,8 +35,7 @@ export const Env = {
   razorpayKeyId: clean(process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID),
   /**
    * Send this phone's push token to the backend (Register / Remove endpoints).
-   * Off until the backend has built them — the token is still logged and shown
-   * on the Notifications screen for testing.
+   * Off until the backend has built them — the token is then only logged.
    */
   pushTokenSync: flag(process.env.EXPO_PUBLIC_PUSH_TOKEN_SYNC, false),
   /** Print every API request and response in the terminal (see src/api/logger.ts). */

@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Bullets, ContactRows, hasContactDetails, LinkRow, PageBody, Para, Section } from '@/components/content/page-blocks';
+import { Bullets, ContactRows, hasContactDetails, LinkRow, PageBody, Para, Section, SellerDetails } from '@/components/content/page-blocks';
 import { Chip } from '@/components/ui/chip';
 import { Icons } from '@/components/ui/icon';
 import { ScreenHeader } from '@/components/ui/screen-header';
@@ -46,9 +46,32 @@ export default function LegalScreen() {
             )}
             <LinkRow icon={Icons.help} label="Help & FAQs" onPress={() => router.push('/help')} />
           </Section>
+          <Section title="Seller details" icon={Icons.store}>
+            <SellerDetails />
+          </Section>
+          <Section title="Grievance redressal" icon={Icons.document}>
+            <GrievanceOfficer />
+          </Section>
         </PageBody>
       </ScrollView>
     </View>
+  );
+}
+
+/**
+ * Who handles complaints (Consumer Protection (E-Commerce) Rules, 2020): the
+ * Grievance Officer when named, otherwise the support email.
+ */
+function GrievanceOfficer() {
+  const officer = COMPANY.grievanceOfficer;
+  const email = officer.email || COMPANY.supportEmail;
+  const phone = officer.phone || COMPANY.supportPhone;
+  return (
+    <Para>
+      For any complaint about an order, a product or this app, contact {officer.name ? `our Grievance Officer, ${officer.name}` : 'us'}
+      {email ? ` at ${email}` : ''}
+      {phone ? ` or ${phone}` : ''}. We acknowledge every complaint within 48 hours and resolve it within one month.
+    </Para>
   );
 }
 
@@ -185,7 +208,7 @@ function Privacy() {
         <Bullets
           items={[
             'Update your addresses any time in Account → Saved addresses.',
-            'Turn notifications on or off in Account → Notifications or in your phone’s settings.',
+            'Turn notifications on or off any time in your phone’s settings.',
             'Ask us for a copy of your data or to correct it by contacting support.',
             'Delete your account and personal data at any time — see Account → Delete my account, or the “Delete your account” page on our website.',
           ]}

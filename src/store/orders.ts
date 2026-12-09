@@ -14,11 +14,6 @@ export function getCachedOrder(id: string) {
   return cache.get(id);
 }
 
-/** The newest order loaded so far (the list arrives newest first), if any. */
-export function latestCachedOrder() {
-  return cache.values().next().value;
-}
-
 /**
  * Joins orders that were split across pages. `User/Orders` pages by product
  * line, so an order's lines can end one page and continue on the next — which

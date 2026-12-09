@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 
 import { BrandLogo } from '@/components/brand-logo';
-import { Bullets, ContactRows, hasContactDetails, LinkRow, PageBody, Para, Section } from '@/components/content/page-blocks';
+import { Bullets, ContactRows, hasContactDetails, LinkRow, PageBody, Para, Section, SellerDetails } from '@/components/content/page-blocks';
 import { Icons } from '@/components/ui/icon';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { AppText } from '@/components/ui/text';
@@ -59,7 +59,7 @@ export default function AboutScreen() {
 
           {(hasContactDetails() || !!COMPANY.address || !!COMPANY.website) && (
             <Section title="Get in touch" icon={Icons.support}>
-              {!!COMPANY.address && <Para>{COMPANY.address}</Para>}
+              <SellerDetails />
               <ContactRows />
               {!!COMPANY.website && (
                 <LinkRow icon={Icons.share} label="Visit our website" detail={COMPANY.website} onPress={() => void Linking.openURL(COMPANY.website)} />

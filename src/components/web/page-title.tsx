@@ -34,7 +34,6 @@ const STATIC_TITLES: Record<string, string | undefined> = {
   '/addresses': 'Saved addresses',
   '/address-form': 'Address',
   '/order-placed': 'Order placed',
-  '/notifications': 'Notifications',
   '/help': 'Help & FAQs',
   '/returns': 'Returns & refunds',
   '/shipping': 'Shipping & delivery',

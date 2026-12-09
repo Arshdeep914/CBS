@@ -86,7 +86,7 @@ const TOPICS: { title: string; icon: IconName; faqs: Faq[] }[] = [
       },
       {
         q: 'How do I manage notifications?',
-        a: 'Go to Account → Notifications to turn them on. On Android you can also choose which kinds you get (order updates, offers) in your phone’s notification settings.',
+        a: 'We ask once, after you sign in. To turn them on or off later, open your phone’s Settings → Notifications → TheBartanwala. On Android you can also choose which kinds you get (order updates, offers) there.',
       },
       {
         q: 'How do I save or change an address?',

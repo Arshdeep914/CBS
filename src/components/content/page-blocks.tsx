@@ -4,7 +4,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Icon, Icons, type IconName } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
 import { MaxFormWidth, Radius, Spacing } from '@/constants/theme';
-import { COMPANY } from '@/constants/company';
+import { COMPANY, companyLegalName } from '@/constants/company';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Building blocks for the static content pages (Help, Returns, Terms & privacy, About). */
@@ -113,7 +113,7 @@ export function ContactRows() {
     rows.push({ icon: Icons.call, label: 'Call us', detail: COMPANY.supportPhone, url: `tel:${COMPANY.supportPhone.replace(/\s/g, '')}` });
   }
   if (COMPANY.whatsapp) {
-    rows.push({ icon: Icons.support, label: 'WhatsApp', detail: `+${COMPANY.whatsapp}`, url: `https://wa.me/${COMPANY.whatsapp}` });
+    rows.push({ icon: Icons.support, label: 'WhatsApp', detail: formatWhatsapp(COMPANY.whatsapp), url: `https://wa.me/${COMPANY.whatsapp}` });
   }
   if (rows.length === 0) return null;
   return (
@@ -130,9 +130,36 @@ export function ContactRows() {
   );
 }
 
+/** "919517000076" → "+91 95170 00076" (other numbers just get a plus). */
+function formatWhatsapp(digits: string) {
+  const m = /^91(\d{5})(\d{5})$/.exec(digits);
+  return m ? `+91 ${m[1]} ${m[2]}` : `+${digits}`;
+}
+
+/** Who sells: registered name, address and GSTIN (whichever are filled in). */
+export function SellerDetails() {
+  const lines = [
+    companyLegalName(),
+    COMPANY.address,
+    COMPANY.gstin && `GSTIN: ${COMPANY.gstin}`,
+  ].filter(Boolean) as string[];
+  return (
+    <View style={styles.seller}>
+      {lines.map((line, index) => (
+        <AppText key={line} variant={index === 0 ? 'bodyStrong' : 'body'} color={index === 0 ? 'text' : 'textSecondary'}>
+          {line}
+        </AppText>
+      ))}
+    </View>
+  );
+}
+
 export const hasContactDetails = () => !!(COMPANY.supportEmail || COMPANY.supportPhone || COMPANY.whatsapp);
 
 const styles = StyleSheet.create({
+  seller: {
+    gap: 2,
+  },
   flex: {
     flex: 1,
   },

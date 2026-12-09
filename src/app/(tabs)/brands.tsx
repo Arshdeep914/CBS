@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { AppHeader, PageTitle } from '@/components/app-header';
-import { BrandCard, brandCardHeight } from '@/components/brand-card';
+import { BrandTile, brandTileColumns, brandTileHeight } from '@/components/brand-card';
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
 import { toRows } from '@/components/product/product-grid';
 import { Block } from '@/components/product/skeletons';
@@ -19,6 +19,9 @@ import { plural } from '@/lib/format';
 import { shop } from '@/services';
 import type { Brand } from '@/services/types';
 
+/** Space between the tiles. */
+const GAP = Spacing.two + 2;
+
 export default function BrandsScreen() {
   const theme = useTheme();
   const { contentWidth, isDesktop } = useLayout();
@@ -32,10 +35,8 @@ export default function BrandsScreen() {
   }, 'brands');
   // the total comes with page 1 (the same shared request)
   const first = useAsync((signal) => shop.catalog.brandPage(1, { signal }), []);
-  const available = contentWidth - Spacing.three * 2;
-  const columns = available >= 1100 ? 6 : available > 600 ? 4 : 2;
-  const gap = Spacing.three - 4;
-  const cardWidth = Math.floor((available - gap * (columns - 1)) / columns);
+  const columns = brandTileColumns(contentWidth);
+  const tileWidth = Math.floor((contentWidth - Spacing.three * 2 - GAP * (columns - 1)) / columns);
   const total = first.data?.totalCount ?? (brands.hasMore ? null : brands.items.length);
   const count = total != null && !brands.loading ? plural(total, 'brand') : undefined;
 
@@ -55,21 +56,17 @@ export default function BrandsScreen() {
         data={brands.loading || (brands.error && brands.items.length === 0) ? [] : toRows(brands.items, columns)}
         keyExtractor={(row) => row[0].name}
         renderItem={({ item }) => (
-          <View style={[styles.row, { gap, marginBottom: gap }]}>
+          <View style={styles.row}>
             {item.map((brand) => (
-              <BrandCard key={brand.name} brand={brand} width={cardWidth} />
+              <BrandTile key={brand.name} brand={brand} width={tileWidth} />
             ))}
           </View>
         )}
         ListEmptyComponent={
           brands.loading ? (
-            <View style={{ gap }}>
-              {[0, 1, 2].map((r) => (
-                <View key={r} style={[styles.row, { gap }]}>
-                  {Array.from({ length: columns }, (_, i) => (
-                    <Block key={i} width={cardWidth} height={brandCardHeight(cardWidth)} radius={Radius.lg} />
-                  ))}
-                </View>
+            <View>
+              {[0, 1, 2, 3].map((r) => (
+                <BrandTilesRow key={r} columns={columns} tileWidth={tileWidth} />
               ))}
             </View>
           ) : brands.error ? (
@@ -82,11 +79,7 @@ export default function BrandsScreen() {
         onEndReachedThreshold={0.6}
         ListFooterComponent={
           brands.loadingMore ? (
-            <View style={[styles.row, { gap }]}>
-              {Array.from({ length: columns }, (_, i) => (
-                <Block key={i} width={cardWidth} height={brandCardHeight(cardWidth)} radius={Radius.lg} />
-              ))}
-            </View>
+            <BrandTilesRow columns={columns} tileWidth={tileWidth} />
           ) : brands.error && brands.items.length > 0 ? (
             <ErrorState compact message={brands.error} onRetry={brands.retry} />
           ) : null
@@ -111,6 +104,17 @@ export default function BrandsScreen() {
   );
 }
 
+/** A row of placeholder tiles. */
+function BrandTilesRow({ columns, tileWidth }: { columns: number; tileWidth: number }) {
+  return (
+    <View style={styles.row}>
+      {Array.from({ length: columns }, (_, i) => (
+        <Block key={i} width={tileWidth} height={brandTileHeight(tileWidth)} radius={Radius.md} />
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
@@ -120,5 +124,7 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
+    gap: GAP,
+    marginBottom: GAP,
   },
 });

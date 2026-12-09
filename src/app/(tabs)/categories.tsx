@@ -4,7 +4,7 @@ import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { AppHeader, PageTitle } from '@/components/app-header';
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
-import { CategoryCardsSkeleton, CategoryFeatureCard } from '@/components/category/category-card';
+import { CategoryCircleRow, CategoryCirclesSkeleton, circleColumns, circleTileWidth } from '@/components/category/category-circles';
 import { toRows } from '@/components/product/product-grid';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
@@ -21,12 +21,9 @@ import { shop } from '@/services';
 import type { Category } from '@/services/types';
 import { useCartCount } from '@/store/cart';
 
-/** Space between the cards. */
-const GAP = Spacing.three - 4;
-
 /**
  * The top-level categories, a page at a time as you scroll (a catalogue can
- * have hundreds), as colour cards with a peek at what's inside. Tapping one
+ * have hundreds), as round picture tiles like Home's. Tapping one
  * opens its page, where its sub-categories are.
  */
 export default function CategoriesScreen() {
@@ -42,8 +39,8 @@ export default function CategoriesScreen() {
   }, 'roots');
   // the total is only on the first page (cached, so this costs no extra request)
   const first = useAsync((signal) => shop.catalog.categoryPage(null, 1, { signal }), []);
-  const columns = contentWidth <= 480 ? 2 : contentWidth <= 768 ? 3 : contentWidth <= 1100 ? 4 : 5;
-  const cardWidth = Math.floor((contentWidth - Spacing.three * 2 - GAP * (columns - 1)) / columns);
+  const columns = circleColumns(contentWidth);
+  const tileWidth = circleTileWidth(contentWidth, columns);
   const total = first.data?.totalCount ?? (categories.hasMore ? null : categories.items.length);
   const count = total != null && !categories.loading ? plural(total, 'category', 'categories') : undefined;
   const searchButton = <HeaderButton icon={Icons.search} label="Search" onPress={() => router.push('/search')} />;
@@ -69,24 +66,18 @@ export default function CategoriesScreen() {
       <FlatList
         data={categories.loading || (categories.error && categories.items.length === 0) ? [] : toRows(categories.items, columns)}
         keyExtractor={(row) => row[0].code}
-        renderItem={({ item }) => (
-          <View style={styles.row}>
-            {item.map((category) => (
-              <CategoryFeatureCard
-                key={category.code}
-                category={category}
-                width={cardWidth}
-                onPressIn={() => prefetchCategory(category)}
-                onPress={() => router.push(categoryHref(category))}
-              />
-            ))}
-          </View>
+        renderItem={({ item, index }) => (
+          <CategoryCircleRow
+            items={item}
+            startIndex={index * columns}
+            tileWidth={tileWidth}
+            onPrefetch={prefetchCategory}
+            onOpen={(category) => router.push(categoryHref(category))}
+          />
         )}
         ListEmptyComponent={
           categories.loading ? (
-            <View style={styles.skeleton}>
-              <CategoryCardsSkeleton columns={columns} width={cardWidth} gap={GAP} rows={3} />
-            </View>
+            <CategoryCirclesSkeleton columns={columns} tileWidth={tileWidth} rows={4} />
           ) : categories.error ? (
             <ErrorState message={categories.error} onRetry={categories.retry} />
           ) : (
@@ -97,9 +88,7 @@ export default function CategoriesScreen() {
         onEndReachedThreshold={0.6}
         ListFooterComponent={
           categories.loadingMore ? (
-            <View style={styles.skeleton}>
-              <CategoryCardsSkeleton columns={columns} width={cardWidth} gap={GAP} rows={1} />
-            </View>
+            <CategoryCirclesSkeleton columns={columns} tileWidth={tileWidth} rows={1} />
           ) : categories.error && categories.items.length > 0 ? (
             <ErrorState compact message={categories.error} onRetry={categories.retry} />
           ) : null
@@ -131,14 +120,5 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingTop: Spacing.four,
-  },
-  row: {
-    flexDirection: 'row',
-    gap: GAP,
-    paddingHorizontal: Spacing.three,
-    marginBottom: GAP,
-  },
-  skeleton: {
-    paddingHorizontal: Spacing.three,
   },
 });

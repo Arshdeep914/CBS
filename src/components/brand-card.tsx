@@ -88,6 +88,147 @@ export function BrandCard({ brand, width }: BrandCardProps) {
   );
 }
 
+type BrandTileProps = {
+  brand: Brand;
+  width: number;
+};
+
+/** Brand tiles per row: three on phones. */
+export function brandTileColumns(contentWidth: number) {
+  return contentWidth <= 480 ? 3 : contentWidth <= 768 ? 4 : 6;
+}
+
+const TILE_PAD = 6;
+/** The logo plate is wider than tall: most logos are wide. */
+const PLATE_RATIO = 1.5;
+const COUNT_HEIGHT = 18;
+
+/** A brand tile's height for its width (rows, skeletons). */
+export function brandTileHeight(width: number) {
+  return Math.round(TILE_PAD + (width - TILE_PAD * 2) / PLATE_RATIO + TILE_PAD + COUNT_HEIGHT + TILE_PAD);
+}
+
+/**
+ * A brand on the Brands tab: its logo on a white plate inside a card, with the
+ * number of products beneath. The logo is the name, so it isn't repeated;
+ * a brand without a logo shows its name on its colour in the same plate.
+ */
+export function BrandTile({ brand, width }: BrandTileProps) {
+  const theme = useTheme();
+  const plateWidth = width - TILE_PAD * 2;
+  const plateHeight = Math.round(plateWidth / PLATE_RATIO);
+  const count = brand.productCount ? plural(brand.productCount, 'product') : null;
+
+  return (
+    <ScalePressable
+      scaleTo={0.96}
+      accessibilityRole="button"
+      accessibilityLabel={count ? `${brand.name}, ${count}` : brand.name}
+      onPress={() => router.push({ pathname: '/brand/[name]', params: { name: brand.name } })}
+      style={({ hovered }) => [
+        styles.tile,
+        // a shade darker than white, so the logo's white plate stands out
+        { width, height: brandTileHeight(width), backgroundColor: theme.surfaceMuted, borderColor: hovered ? theme.primary : theme.border },
+      ]}>
+      <View
+        style={[
+          styles.tilePlate,
+          { height: plateHeight, backgroundColor: brand.image ? '#FFFFFF' : brandColor(brand.name) },
+        ]}>
+        {brand.image ? (
+          <Image
+            source={{ uri: brand.image }}
+            contentFit="contain"
+            transition={180}
+            cachePolicy="memory-disk"
+            style={styles.tileLogo}
+          />
+        ) : (
+          <AppText
+            numberOfLines={2}
+            color="#FFFFFF"
+            style={[styles.tileName, { fontSize: Math.max(12, Math.round(plateHeight * 0.2)), lineHeight: Math.max(15, Math.round(plateHeight * 0.25)) }]}>
+            {brand.name}
+          </AppText>
+        )}
+      </View>
+      <AppText variant="caption" color="textSecondary" numberOfLines={1} style={styles.tileCount}>
+        {count ?? 'Shop now'}
+      </AppText>
+    </ScalePressable>
+  );
+}
+
+type BrandCircleProps = {
+  brand: Brand;
+  /** Width of the grid cell; the circle sits centred in it. */
+  width: number;
+};
+
+/** Brands per row in the circle grid. */
+export function brandCircleColumns(contentWidth: number) {
+  return contentWidth <= 480 ? 3 : contentWidth <= 768 ? 5 : 7;
+}
+
+/** The circle's diameter for a grid cell. */
+export function brandCircleSize(width: number) {
+  return Math.min(width - Spacing.three, 112);
+}
+
+/**
+ * A brand as a circle, for the Brands tab: the logo alone on white when it has
+ * one (the logo already says the name), otherwise its monogram on its colour
+ * with the name beneath. Logos are drawn whole, never cropped.
+ */
+export function BrandCircle({ brand, width }: BrandCircleProps) {
+  const theme = useTheme();
+  const size = brandCircleSize(width);
+  const count = brand.productCount ? plural(brand.productCount, 'product') : null;
+
+  return (
+    <ScalePressable
+      scaleTo={0.94}
+      accessibilityRole="button"
+      accessibilityLabel={count ? `${brand.name}, ${count}` : brand.name}
+      onPress={() => router.push({ pathname: '/brand/[name]', params: { name: brand.name } })}
+      style={[styles.circleCell, { width }]}>
+      {({ hovered }) => (
+        <>
+          <View
+            style={[
+              styles.circleFace,
+              {
+                width: size,
+                height: size,
+                borderRadius: size / 2,
+                borderColor: hovered ? theme.primary : theme.border,
+              },
+              brand.image ? styles.circlePaper : null,
+            ]}>
+            {brand.image ? (
+              <Image
+                source={{ uri: brand.image }}
+                contentFit="contain"
+                transition={180}
+                cachePolicy="memory-disk"
+                // inset so wide logos clear the curve
+                style={{ position: 'absolute', top: size * 0.16, bottom: size * 0.16, left: size * 0.12, right: size * 0.12 }}
+              />
+            ) : (
+              <Monogram name={brand.name} size={size} />
+            )}
+          </View>
+          {!brand.image && (
+            <AppText variant="captionStrong" numberOfLines={2} style={styles.circleName}>
+              {brand.name}
+            </AppText>
+          )}
+        </>
+      )}
+    </ScalePressable>
+  );
+}
+
 type BrandBubbleProps = {
   brand: Brand;
   /** Width of the tile; every tile is the same size whatever the logo's shape. */
@@ -215,6 +356,52 @@ const styles = StyleSheet.create({
     position: 'absolute',
     borderRadius: 999,
     backgroundColor: 'rgba(255, 255, 255, 0.13)',
+  },
+  tile: {
+    padding: TILE_PAD,
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: TILE_PAD,
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 14px -8px rgba(0, 0, 0, 0.12)',
+  },
+  tilePlate: {
+    borderRadius: Radius.sm,
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.06)',
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  tileLogo: {
+    position: 'absolute',
+    top: 6,
+    right: 8,
+    bottom: 6,
+    left: 8,
+  },
+  tileName: {
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  tileCount: {
+    height: COUNT_HEIGHT,
+    textAlign: 'center',
+  },
+  circleCell: {
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  circleFace: {
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  circlePaper: {
+    backgroundColor: '#FFFFFF',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 14px -8px rgba(0, 0, 0, 0.16)',
+  },
+  circleName: {
+    width: '100%',
+    textAlign: 'center',
   },
   bubbleWrap: {
     alignItems: 'center',

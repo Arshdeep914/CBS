@@ -23,6 +23,7 @@ export function SiteFooter() {
     COMPANY.supportEmail,
     COMPANY.supportHours,
     COMPANY.address,
+    COMPANY.gstin && `GSTIN ${COMPANY.gstin}`,
   ].filter(Boolean) as string[];
 
   return (

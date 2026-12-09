@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { isRunningInExpoGo } from 'expo';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
@@ -82,6 +83,12 @@ async function syncWithBackend(token: string) {
     });
     return true;
   } catch (err) {
+    // a saved session that has expired: the app signs out and asks to sign in
+    // again (see store/session.tsx), and the token is registered after that
+    if (isAxiosError(err) && err.response?.status === 401) {
+      console.log('[push] session expired — the token is registered after the next sign-in');
+      return false;
+    }
     // the token still works for direct tests; registration retries on next launch
     console.warn('[push] could not register the token with the backend:', errorMessage(err));
     return false;

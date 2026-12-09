@@ -68,7 +68,7 @@ function GrievanceOfficer() {
   const phone = officer.phone || COMPANY.supportPhone;
   return (
     <Para>
-      For any complaint about an order, a product or this app, contact {officer.name ? `our Grievance Officer, ${officer.name}` : 'us'}
+      For any complaint about an order, a product or this app, contact {officer.name ? `our Grievance Officer, ${officer.name},` : 'us'}
       {email ? ` at ${email}` : ''}
       {phone ? ` or ${phone}` : ''}. We acknowledge every complaint within 48 hours and resolve it within one month.
     </Para>

@@ -4,8 +4,8 @@
  * so it can be checked and changed in one place.
  *
  * Business details as given by the client (9 Dec 2026). STILL TO CONFIRM before
- * release: the Grievance Officer (empty fields are simply not shown), the
- * return window, and the website address.  Empty ones are hidden in the app.
+ * release: the return window and the website address. Empty ones are hidden
+ * in the app.
  */
 export const COMPANY = {
   name: 'TheBartanwala',
@@ -22,10 +22,13 @@ export const COMPANY = {
 
   /**
    * Grievance Officer, required on the platform by the Consumer Protection
-   * (E-Commerce) Rules, 2020. Until it's filled in, complaints go to the
-   * support email.
+   * (E-Commerce) Rules, 2020. Empty fields fall back to the support contacts.
    */
-  grievanceOfficer: { name: '', email: '', phone: '' },
+  grievanceOfficer: {
+    name: 'Sagar Chhabra',
+    email: 'chhabrabartanstore@yahoo.com',
+    phone: '+91 98141 20076',
+  },
 
   // contact — leave empty to hide the row
   supportEmail: 'info@cbskitchenware.com',

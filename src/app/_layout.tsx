@@ -143,7 +143,6 @@ function RootNavigator() {
           <Stack.Screen name="order-placed" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="addresses" />
           <Stack.Screen name="address-form" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="notifications" />
         </Stack.Protected>
 
         {/* static pages, open signed in or out — kept last so they're never the starting screen */}

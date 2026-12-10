@@ -32,7 +32,10 @@ export function errorMessage(err: unknown, fallback = 'Something went wrong. Ple
   if (isAxiosError(err)) {
     const data = err.response?.data as { message?: string } | undefined;
     if (typeof data?.message === 'string' && data.message) return data.message;
-    if (err.response?.status === 401) return 'Your session has expired. Please sign in again.';
+    if (err.response?.status === 401) {
+      // signed out there's no session to expire: the server refused the app itself
+      return getSession() ? 'Your session has expired. Please sign in again.' : fallback;
+    }
     if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT') {
       return 'The server is taking too long to respond. Please try again.';
     }
@@ -157,6 +160,13 @@ api.interceptors.response.use(
     if (status === 401 || status === 403) csrfRequest = null;
     // a 401 while signed in means the token is no longer accepted
     if (status === 401 && getSession()) expiryListeners.forEach((listener) => listener());
+    // signed out, a 401 means the server doesn't accept our Origin
+    if (status === 401 && !getSession() && __DEV__) {
+      console.warn(
+        `[api] 401 from ${error.config?.url} while signed out: ${Env.apiUrl} doesn't accept the Origin "${Env.apiOrigin}". ` +
+          'Check that EXPO_PUBLIC_API_URL and EXPO_PUBLIC_API_ORIGIN in .env are a matching pair.',
+      );
+    }
     return Promise.reject(error);
   },
 );

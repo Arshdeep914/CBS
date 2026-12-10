@@ -2,15 +2,16 @@ import { useRef } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { AppHeader, PageTitle } from '@/components/app-header';
-import { BrandTile, brandTileColumns, brandTileHeight } from '@/components/brand-card';
+import { BrandCircle } from '@/components/brand-card';
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
+import { CIRCLE_PAGE_PADDING, circleColumns, circleTileWidth } from '@/components/category/category-circles';
 import { toRows } from '@/components/product/product-grid';
-import { Block } from '@/components/product/skeletons';
+import { TileGridSkeleton } from '@/components/product/skeletons';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { Icons } from '@/components/ui/icon';
 import { ScreenHeader } from '@/components/ui/screen-header';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
 import { useTheme } from '@/hooks/use-theme';
@@ -18,9 +19,6 @@ import { useLayout } from '@/lib/layout';
 import { plural } from '@/lib/format';
 import { shop } from '@/services';
 import type { Brand } from '@/services/types';
-
-/** Space between the tiles. */
-const GAP = Spacing.two + 2;
 
 export default function BrandsScreen() {
   const theme = useTheme();
@@ -35,8 +33,9 @@ export default function BrandsScreen() {
   }, 'brands');
   // the total comes with page 1 (the same shared request)
   const first = useAsync((signal) => shop.catalog.brandPage(1, { signal }), []);
-  const columns = brandTileColumns(contentWidth);
-  const tileWidth = Math.floor((contentWidth - Spacing.three * 2 - GAP * (columns - 1)) / columns);
+  // laid out like the Categories tab: four circles a row on phones
+  const columns = circleColumns(contentWidth);
+  const tileWidth = circleTileWidth(contentWidth, columns);
   const total = first.data?.totalCount ?? (brands.hasMore ? null : brands.items.length);
   const count = total != null && !brands.loading ? plural(total, 'brand') : undefined;
 
@@ -58,17 +57,13 @@ export default function BrandsScreen() {
         renderItem={({ item }) => (
           <View style={styles.row}>
             {item.map((brand) => (
-              <BrandTile key={brand.name} brand={brand} width={tileWidth} />
+              <BrandCircle key={brand.name} brand={brand} width={tileWidth} />
             ))}
           </View>
         )}
         ListEmptyComponent={
           brands.loading ? (
-            <View>
-              {[0, 1, 2, 3].map((r) => (
-                <BrandTilesRow key={r} columns={columns} tileWidth={tileWidth} />
-              ))}
-            </View>
+            <TileGridSkeleton tileWidth={tileWidth} count={columns * 4} />
           ) : brands.error ? (
             <ErrorState message={brands.error} onRetry={brands.retry} />
           ) : (
@@ -79,13 +74,14 @@ export default function BrandsScreen() {
         onEndReachedThreshold={0.6}
         ListFooterComponent={
           brands.loadingMore ? (
-            <BrandTilesRow columns={columns} tileWidth={tileWidth} />
+            <TileGridSkeleton tileWidth={tileWidth} count={columns} />
           ) : brands.error && brands.items.length > 0 ? (
             <ErrorState compact message={brands.error} onRetry={brands.retry} />
           ) : null
         }
         initialNumToRender={6}
         windowSize={7}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={brands.refreshing}
@@ -104,27 +100,16 @@ export default function BrandsScreen() {
   );
 }
 
-/** A row of placeholder tiles. */
-function BrandTilesRow({ columns, tileWidth }: { columns: number; tileWidth: number }) {
-  return (
-    <View style={styles.row}>
-      {Array.from({ length: columns }, (_, i) => (
-        <Block key={i} width={tileWidth} height={brandTileHeight(tileWidth)} radius={Radius.md} />
-      ))}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
   content: {
-    padding: Spacing.three,
+    paddingTop: Spacing.four,
   },
   row: {
     flexDirection: 'row',
-    gap: GAP,
-    marginBottom: GAP,
+    paddingHorizontal: CIRCLE_PAGE_PADDING,
+    marginBottom: Spacing.three,
   },
 });

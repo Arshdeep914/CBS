@@ -1,10 +1,10 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { brandColor, brandMonogram } from '@/components/brand-mark';
 import { Icon, Icons } from '@/components/ui/icon';
+import { RetryImage } from '@/components/ui/retry-image';
 import { ScalePressable } from '@/components/ui/scale-pressable';
 import { AppText } from '@/components/ui/text';
 import { Radius, Spacing } from '@/constants/theme';
@@ -54,11 +54,11 @@ export function BrandCard({ brand, width }: BrandCardProps) {
           <View style={[styles.stage, { height: artHeight, backgroundColor: theme.surfaceMuted }]}>
             <View style={[styles.plate, brand.image ? styles.platePaper : null]}>
               {brand.image ? (
-                <Image
-                  source={{ uri: brand.image }}
+                <RetryImage
+                  uri={brand.image}
+                  placeholderView={<Monogram name={brand.name} size={artHeight - PLATE_INSET * 2} />}
                   contentFit="contain"
                   transition={180}
-                  cachePolicy="memory-disk"
                   style={styles.logo}
                 />
               ) : (
@@ -152,11 +152,11 @@ export function BrandCircle({ brand, width }: BrandCircleProps) {
             },
           ]}>
           {logo ? (
-            <Image
-              source={{ uri: logo }}
+            <RetryImage
+              uri={logo}
+              placeholderView={<NameMark name={brand.name} size={size} />}
               contentFit="contain"
               transition={180}
-              cachePolicy="memory-disk"
               onLoad={({ source }) => {
                 if (source.width > 0 && source.height > 0) setAspect(source.width / source.height);
               }}
@@ -188,6 +188,11 @@ type BrandBubbleProps = {
 export function BrandBubble({ brand, width = 96, logoHeight = 72 }: BrandBubbleProps) {
   // the small copy, as on the Brands tab
   const logo = brand.thumb ?? brand.image;
+  const monogram = (
+    <View style={[styles.bubbleMonogram, { width: logoHeight, height: logoHeight }]}>
+      <Monogram name={brand.name} size={logoHeight} />
+    </View>
+  );
   return (
     <ScalePressable
       scaleTo={0.94}
@@ -197,17 +202,15 @@ export function BrandBubble({ brand, width = 96, logoHeight = 72 }: BrandBubbleP
       style={[styles.bubbleWrap, { width }]}>
       <View style={[styles.bubbleArt, { width, height: logoHeight }]}>
         {logo ? (
-          <Image
-            source={{ uri: logo }}
+          <RetryImage
+            uri={logo}
+            placeholderView={<View style={[styles.fill, styles.bubbleArt]}>{monogram}</View>}
             contentFit="contain"
             transition={180}
-            cachePolicy="memory-disk"
             style={styles.fill}
           />
         ) : (
-          <View style={[styles.bubbleMonogram, { width: logoHeight, height: logoHeight }]}>
-            <Monogram name={brand.name} size={logoHeight} />
-          </View>
+          monogram
         )}
       </View>
       <AppText variant="captionStrong" color="textSecondary" numberOfLines={1} style={styles.bubbleName}>

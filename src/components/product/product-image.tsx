@@ -1,7 +1,7 @@
-import { Image } from 'expo-image';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, Icons } from '@/components/ui/icon';
+import { RetryImage } from '@/components/ui/retry-image';
 import { useTheme } from '@/hooks/use-theme';
 
 type RemoteImageProps = {
@@ -29,12 +29,16 @@ const INSET = 0.06;
  */
 const ROUND_INSET = (1 - Math.SQRT1_2) / 2 + 0.02;
 
-/** A remote image (product, category or brand), with a placeholder when there's none. */
+/**
+ * A remote image (product, category or brand), with a placeholder when there's
+ * none, or while one that failed to download is being tried again.
+ */
 export function RemoteImage({ uri, width, height = width, radius = 0, style, dimmed, fit = 'contain', bordered }: RemoteImageProps) {
   const theme = useTheme();
   const contain = fit === 'contain';
   const round = radius >= Math.min(width, height) / 2 - 0.5;
   const inset = contain && uri ? Math.round(Math.min(width, height) * (round ? ROUND_INSET : INSET)) : 0;
+  const iconSize = Math.min(28, width / 3);
 
   return (
     <View
@@ -52,20 +56,26 @@ export function RemoteImage({ uri, width, height = width, radius = 0, style, dim
         style,
       ]}>
       {uri ? (
-        <Image
-          source={{ uri }}
+        <RetryImage
+          uri={uri}
+          placeholderView={<Placeholder iconSize={iconSize} />}
           style={[styles.fill, dimmed && styles.dimmed]}
           contentFit={fit}
           contentPosition="center"
           transition={150}
-          recyclingKey={uri}
-          cachePolicy="memory-disk"
         />
       ) : (
-        <View style={[styles.empty, { backgroundColor: theme.surfaceMuted }]}>
-          <Icon name={Icons.box} color={theme.textMuted} size={Math.min(28, width / 3)} />
-        </View>
+        <Placeholder iconSize={iconSize} />
       )}
+    </View>
+  );
+}
+
+function Placeholder({ iconSize }: { iconSize: number }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.empty, { backgroundColor: theme.surfaceMuted }]}>
+      <Icon name={Icons.box} color={theme.textMuted} size={iconSize} />
     </View>
   );
 }

@@ -83,10 +83,11 @@ async function syncWithBackend(token: string) {
     });
     return true;
   } catch (err) {
-    // a saved session that has expired: the app signs out and asks to sign in
-    // again (see store/session.tsx), and the token is registered after that
+    // the sign-in token was refused: the app signs out and asks to sign in again
+    // on purpose (see store/session.tsx), and the device is registered after that
     if (isAxiosError(err) && err.response?.status === 401) {
-      console.log('[push] session expired — the token is registered after the next sign-in');
+      const reason = String(err.response.headers?.['www-authenticate'] ?? 'no reason given');
+      console.log(`[push] the server refused the sign-in token, device not registered: ${reason}`);
       return false;
     }
     // the token still works for direct tests; registration retries on next launch

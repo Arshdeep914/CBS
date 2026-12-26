@@ -8,11 +8,9 @@ import { BrandLogo } from '@/components/brand-logo';
 import { Button } from '@/components/ui/button';
 import { Icon, Icons, type IconName } from '@/components/ui/icon';
 import { AppText } from '@/components/ui/text';
-import { Env } from '@/config/env';
 import { MaxFormWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { plural } from '@/lib/format';
-import { isDemo } from '@/services';
 import { authGate, requireSignIn } from '@/store/auth-gate';
 import { useCartCount } from '@/store/cart';
 import { useSession } from '@/store/session';
@@ -147,11 +145,6 @@ function SignedInAccount() {
           <BrandLogo size={150} />
           <AppText variant="caption" color="textMuted">
             TheBartanwala v{Constants.expoConfig?.version ?? '1.0.0'}
-          </AppText>
-          <AppText variant="micro" color="textMuted">
-            {Env.offline
-              ? 'OFFLINE DEMO'
-              : `${isDemo ? 'DEMO PRODUCTS' : 'LIVE'} · ${Env.apiUrl.replace(/^https?:\/\//, '')}`}
           </AppText>
         </View>
       </View>

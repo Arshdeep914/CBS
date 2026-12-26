@@ -151,6 +151,9 @@ function RootNavigator() {
         <Stack.Screen name="shipping" />
         <Stack.Screen name="delete-account" />
         <Stack.Screen name="legal" />
+        {/* short web addresses that open the legal page on the right part */}
+        <Stack.Screen name="privacy-policy" options={{ animation: 'none' }} />
+        <Stack.Screen name="terms" options={{ animation: 'none' }} />
         <Stack.Screen name="about" />
       </Stack>
       </View>

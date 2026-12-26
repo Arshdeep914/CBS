@@ -127,6 +127,8 @@ function logoBox(size: number, aspect: number) {
 export function BrandCircle({ brand, width }: BrandCircleProps) {
   const theme = useTheme();
   const size = brandCircleSize(width);
+  // the small copy (256 px) is sharp at this size; originals are around 1 MB each
+  const logo = brand.thumb ?? brand.image;
   // a square box until the logo loads and its real shape is known
   const [aspect, setAspect] = useState(1);
   const box = logoBox(size, aspect);
@@ -149,9 +151,9 @@ export function BrandCircle({ brand, width }: BrandCircleProps) {
               borderColor: hovered ? theme.primary : theme.border,
             },
           ]}>
-          {brand.image ? (
+          {logo ? (
             <Image
-              source={{ uri: brand.image }}
+              source={{ uri: logo }}
               contentFit="contain"
               transition={180}
               cachePolicy="memory-disk"
@@ -184,6 +186,8 @@ type BrandBubbleProps = {
  * a logo show their monogram, the same height as a logo.
  */
 export function BrandBubble({ brand, width = 96, logoHeight = 72 }: BrandBubbleProps) {
+  // the small copy, as on the Brands tab
+  const logo = brand.thumb ?? brand.image;
   return (
     <ScalePressable
       scaleTo={0.94}
@@ -192,9 +196,9 @@ export function BrandBubble({ brand, width = 96, logoHeight = 72 }: BrandBubbleP
       onPress={() => router.push({ pathname: '/brand/[name]', params: { name: brand.name } })}
       style={[styles.bubbleWrap, { width }]}>
       <View style={[styles.bubbleArt, { width, height: logoHeight }]}>
-        {brand.image ? (
+        {logo ? (
           <Image
-            source={{ uri: brand.image }}
+            source={{ uri: logo }}
             contentFit="contain"
             transition={180}
             cachePolicy="memory-disk"

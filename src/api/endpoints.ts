@@ -33,6 +33,8 @@ export const ENDPOINTS = {
      * → `{ items, hasMore, … }`. The server caps pageSize at 100.
      */
     BRANDS: 'api/pk/Marketplace/Brands',
+    /** Categories of every level whose name contains `searchText` (same body and paging as Brands). */
+    CATEGORIES: 'api/pk/Marketplace/Categories',
   },
   CUSTOMER: {
     /** v2 sign-up: the customer chooses their password up front, then verifies an emailed OTP. */

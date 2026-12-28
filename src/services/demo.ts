@@ -263,6 +263,23 @@ export const demoShop: ShopService = {
       return page(list.map(summary), pageNo);
     },
 
+    async searchCategories(query) {
+      await wait(150);
+      const q = query.trim().toLowerCase();
+      if (!q) return [];
+      return demoCategories
+        .map(demoRoot)
+        .flatMap((root) => [root, ...(root.children ?? [])])
+        .filter((c) => c.name.toLowerCase().includes(q))
+        .map((c) => {
+          const [rootId, subId] = c.code.split('/');
+          const inIt = demoProducts.filter((p) => p.categoryId === rootId && (!subId || p.subcategoryId === subId));
+          return { ...c, productCount: inIt.length };
+        })
+        .filter((c) => c.productCount > 0)
+        .slice(0, 5);
+    },
+
     async suggestions(query) {
       await wait(150);
       const q = query.trim().toLowerCase();

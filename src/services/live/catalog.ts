@@ -7,6 +7,7 @@ import type {
   ApiFilters,
   ApiImage,
   ApiMarketplaceBrandPage,
+  ApiMarketplaceCategory,
   ApiProduct,
   ApiProductDetail,
   ApiProductGroup,
@@ -21,6 +22,7 @@ import type {
   BrandPage,
   CatalogFilters,
   Category,
+  CategoryMatch,
   CategoryPage,
   FilterSelection,
   HomeSection,
@@ -34,11 +36,26 @@ import type {
 /*  mapping                                                            */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Search results (`load/details?product=`) carry a doubled folder in their
+ * picture addresses, `…/Products/1/1/<product>/<file>`, which the server
+ * refuses with 401, so every result showed the placeholder. The file is at
+ * `…/Products/1/<product>/<file>`. Checked on 79 results (Dec 2026).
+ * Correct addresses pass through untouched, so this is safe once it's fixed.
+ */
+const DOUBLED_FOLDER = /\/Products\/1\/1\/(?=[0-9a-f-]{36}\/)/i;
+function productImage(url: string | null | undefined) {
+  return url ? url.replace(DOUBLED_FOLDER, '/Products/1/') : url;
+}
+
 /** Primary first, then by order; each picture with its small copy (used on cards and strips). */
 function sortedImages(images: ApiImage[] | undefined) {
   return [...(images ?? [])]
     .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.order - b.order)
-    .map((img) => ({ full: resolveImageUrl(img.image), thumb: thumbnailUrl(img.thumbnailImage, img.image) }))
+    .map((img) => ({
+      full: resolveImageUrl(productImage(img.image)),
+      thumb: thumbnailUrl(productImage(img.thumbnailImage), productImage(img.image)),
+    }))
     .filter((img): img is { full: string; thumb: string } => !!img.full && !!img.thumb);
 }
 
@@ -304,6 +321,8 @@ function loadFilters(fresh = false) {
 const ROOT_PAGE_SIZE = 30;
 /** Sub-category page size, for the category page's rail. */
 const CHILD_PAGE_SIZE = 50;
+/** Categories shown for a search. */
+const CATEGORY_MATCHES = 5;
 /** Sub-categories previewed under each item (images for image-less groups, third-level chips). */
 const CHILD_PREVIEW = 20;
 /** Pages are kept this long; the server clears its own cache when categories change. */
@@ -540,6 +559,36 @@ export const liveCatalog: ShopService['catalog'] = {
       { accept: [101, 102] },
     );
     return toSummaries(flattenGroups(data));
+  },
+
+  /** Never throws: the product results matter more than this extra. */
+  async searchCategories(query, signal) {
+    const searchText = query.trim();
+    if (!searchText) return [];
+    try {
+      const data = await post<{ items?: ApiMarketplaceCategory[] | null } | null>(
+        ENDPOINTS.MARKETPLACE.CATEGORIES,
+        // empty categories are left out: they'd open a page with nothing on it
+        { pageNo: 1, pageSize: CATEGORY_MATCHES, searchText, onlyWithProducts: true },
+        // product suggestions wait for this, so don't hold them up for long
+        { signal, timeout: 5000 },
+        { accept: [101, 102] },
+      );
+      return (data?.items ?? [])
+        .filter((c) => c?.ref && c.name?.trim())
+        .map(
+          (c): CategoryMatch => ({
+            code: c.ref,
+            name: c.name.trim(),
+            image: thumbnailUrl(c.imageThumb, c.imageUrl || c.websiteImage || c.logoImage),
+            parentId: c.parentId ?? null,
+            childCount: typeof c.subCategoryCount === 'number' ? c.subCategoryCount : undefined,
+            productCount: Number(c.productCount) || 0,
+          }),
+        );
+    } catch {
+      return [];
+    }
   },
 
   /** Never throws — typeahead failures should be silent. */

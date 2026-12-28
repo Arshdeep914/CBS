@@ -35,6 +35,9 @@ export type Category = {
   children?: Category[];
 };
 
+/** A category found by name on the search screen. */
+export type CategoryMatch = Category & { productCount: number };
+
 /** One page of categories (top level, or one category's sub-categories). */
 export type CategoryPage = {
   items: Category[];
@@ -258,6 +261,8 @@ export type ShopService = {
     sectionProducts(sectionCode: string, page: number, signal?: AbortSignal): Promise<ProductSummary[]>;
     brandProducts(brand: string, page: number, filters: FilterSelection[], signal?: AbortSignal): Promise<ProductSummary[]>;
     search(query: string, page: number, signal?: AbortSignal): Promise<ProductSummary[]>;
+    /** The best few categories (any level, with products) whose name contains `query`. Never throws. */
+    searchCategories(query: string, signal?: AbortSignal): Promise<CategoryMatch[]>;
     suggestions(query: string, signal?: AbortSignal): Promise<{ id: string; name: string }[]>;
     product(id: string, signal?: AbortSignal): Promise<ProductDetail>;
   };

@@ -7,6 +7,7 @@ import { BrandMark } from '@/components/brand-mark';
 import { CART_BAR_SPACE, CartBar } from '@/components/cart-bar';
 import { FilterBar } from '@/components/filters/filter-bar';
 import { CategoryTile, TILE_TINTS } from '@/components/home/category-tile';
+import { RemoteImage } from '@/components/product/product-image';
 import { PagedProductGrid } from '@/components/product/paged-grid';
 import { ProductRow } from '@/components/product/product-row';
 import { EndOfList, ProductRowSkeleton } from '@/components/product/skeletons';
@@ -21,10 +22,11 @@ import { useAsync } from '@/hooks/use-async';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
 import { useTheme } from '@/hooks/use-theme';
 import { useLayout } from '@/lib/layout';
-import { categoryHref, prefetchCategory } from '@/lib/category-nav';
+import { categoryHref, openCategory, prefetchCategory } from '@/lib/category-nav';
 import { applyLocalFilters, EMPTY_FILTERS, type Filters } from '@/lib/filters';
 import { plural } from '@/lib/format';
 import { shop } from '@/services';
+import type { CategoryMatch } from '@/services/types';
 import { useCartCount } from '@/store/cart';
 
 // Kept for the session so recent searches survive leaving the screen.
@@ -96,6 +98,14 @@ function SearchView({ initialQuery }: { initialQuery: string }) {
     (signal) => (typing && debounced.length > 1 ? shop.catalog.suggestions(debounced, signal) : Promise.resolve([])),
     [typing, debounced],
   );
+  // one lookup serves both the suggestions and the results: pressing search
+  // after typing keeps the same term, so it isn't asked for again
+  const categoryTerm = typing ? debounced : submitted.trim();
+  const categories = useAsync(
+    (signal) => (categoryTerm.length > 1 ? shop.catalog.searchCategories(categoryTerm, signal) : Promise.resolve([])),
+    [categoryTerm],
+  );
+  const suggesting = (suggestions.loading || categories.loading) && debounced.length > 1;
 
   function run(term: string) {
     const clean = term.trim();
@@ -128,7 +138,7 @@ function SearchView({ initialQuery }: { initialQuery: string }) {
             autoCorrect={false}
             style={[styles.input, { color: theme.text }]}
           />
-          {suggestions.loading && typing && debounced.length > 1 ? (
+          {suggesting && typing ? (
             <ActivityIndicator size="small" color={theme.primary} />
           ) : query.length > 0 ? (
             <Pressable
@@ -151,12 +161,15 @@ function SearchView({ initialQuery }: { initialQuery: string }) {
       {typing ? (
         <Suggestions
           query={query.trim()}
-          items={suggestions.data ?? []}
-          loading={suggestions.loading && debounced.length > 1}
+          categories={categories.data ?? []}
+          // they sit below the categories, so they wait for them: rows mustn't
+          // move just as a finger comes down on one
+          items={categories.loading ? [] : (suggestions.data ?? [])}
+          loading={suggesting}
           onSearch={() => run(query)}
         />
       ) : submitted ? (
-        <Results query={submitted} grid={isDesktop} bottomPadding={itemCount > 0 ? CART_BAR_SPACE + Spacing.three : Spacing.five} />
+        <Results query={submitted} categories={categories.data ?? []} grid={isDesktop} bottomPadding={itemCount > 0 ? CART_BAR_SPACE + Spacing.three : Spacing.five} />
       ) : (
         <Discover
           recent={recent}
@@ -183,11 +196,13 @@ function useDebounced<T>(value: T, ms: number) {
 
 function Suggestions({
   query,
+  categories,
   items,
   loading,
   onSearch,
 }: {
   query: string;
+  categories: CategoryMatch[];
   items: { id: string; name: string }[];
   loading: boolean;
   onSearch: () => void;
@@ -202,6 +217,31 @@ function Suggestions({
         </AppText>
         <Icon name={Icons.chevronRight} color={theme.textMuted} size={12} />
       </Pressable>
+      {categories.map((category) => (
+        <Pressable
+          key={category.code}
+          accessibilityRole="button"
+          accessibilityLabel={`${category.name}, category, ${plural(category.productCount, 'product')}`}
+          onPressIn={() => prefetchCategory(category)}
+          onPress={() => openCategory(category, { parentId: category.parentId })}
+          style={({ pressed }) => [
+            styles.suggestion,
+            styles.categoryRow,
+            { borderBottomColor: theme.border },
+            pressed && { backgroundColor: theme.surfaceMuted },
+          ]}>
+          <RemoteImage uri={category.image} width={40} radius={20} bordered />
+          <View style={styles.flex}>
+            <AppText variant="bodyStrong" numberOfLines={1}>
+              {category.name}
+            </AppText>
+            <AppText variant="caption" color="textMuted" numberOfLines={1}>
+              Category · {plural(category.productCount, 'product')}
+            </AppText>
+          </View>
+          <Icon name={Icons.chevronRight} color={theme.textMuted} size={12} />
+        </Pressable>
+      ))}
       {items.map((item) => (
         <Pressable
           key={item.id}
@@ -217,7 +257,7 @@ function Suggestions({
           </AppText>
         </Pressable>
       ))}
-      {!loading && items.length === 0 && query.length > 1 && (
+      {!loading && items.length === 0 && categories.length === 0 && query.length > 1 && (
         <AppText variant="caption" color="textMuted" style={styles.hint}>
           No quick matches — press search to look through everything.
         </AppText>
@@ -226,7 +266,45 @@ function Suggestions({
   );
 }
 
-function Results({ query, bottomPadding, grid }: { query: string; bottomPadding: number; grid: boolean }) {
+/** Matching categories above the search results, in one scrolling row. */
+function CategoryMatches({ categories }: { categories: CategoryMatch[] }) {
+  const theme = useTheme();
+  if (categories.length === 0) return null;
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={styles.matches}
+      contentContainerStyle={styles.hRow}>
+      {categories.map((category) => (
+        <Pressable
+          key={category.code}
+          accessibilityRole="button"
+          accessibilityLabel={`${category.name}, category, ${plural(category.productCount, 'product')}`}
+          onPressIn={() => prefetchCategory(category)}
+          onPress={() => openCategory(category, { parentId: category.parentId })}
+          style={({ pressed }) => [
+            styles.brandPill,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+            pressed && { backgroundColor: theme.surfaceMuted },
+          ]}>
+          <RemoteImage uri={category.image} width={32} radius={16} />
+          <View>
+            <AppText variant="captionStrong">{category.name}</AppText>
+            <AppText variant="micro" color="textMuted">
+              {plural(category.productCount, 'product')}
+            </AppText>
+          </View>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+}
+
+type ResultsProps = { query: string; categories: CategoryMatch[]; bottomPadding: number; grid: boolean };
+
+function Results({ query, categories, bottomPadding, grid }: ResultsProps) {
   const theme = useTheme();
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const list = useInfiniteList((page, signal) => shop.catalog.search(query, page, signal), query);
@@ -239,6 +317,13 @@ function Results({ query, bottomPadding, grid }: { query: string; bottomPadding:
         list={list}
         products={visible}
         loadedCount={list.items.length}
+        intro={
+          categories.length > 0 ? (
+            <View style={styles.matchesIntro}>
+              <CategoryMatches categories={categories} />
+            </View>
+          ) : undefined
+        }
         stickyHeader={
           <View style={{ backgroundColor: theme.background }}>
             <FilterBar filters={filters} onChange={setFilters} groups={[]} showPrice={false} sticky />
@@ -279,6 +364,7 @@ function Results({ query, bottomPadding, grid }: { query: string; bottomPadding:
       ListHeaderComponent={
         <View>
           <FilterBar filters={filters} onChange={setFilters} groups={[]} showPrice={false} />
+          <CategoryMatches categories={categories} />
           <View style={styles.resultsHeading}>
             <AppText variant="subheading">Results for “{query}”</AppText>
             {!list.loading && (
@@ -428,6 +514,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.three - 2,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  categoryRow: {
+    paddingVertical: Spacing.two,
+  },
+  matches: {
+    flexGrow: 0,
+    paddingBottom: Spacing.three - 4,
+  },
+  matchesIntro: {
+    paddingTop: Spacing.three,
   },
   hint: {
     padding: Spacing.three,

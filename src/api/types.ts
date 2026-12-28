@@ -74,6 +74,21 @@ export type ApiMarketplaceBrandPage = {
   hasMore: boolean;
 };
 
+/** One category from Marketplace/Categories (search by name). */
+export type ApiMarketplaceCategory = {
+  /** The same id as `categoryId` in the category tree. */
+  ref: string;
+  parentId: string | null;
+  name: string;
+  imageUrl?: string | null;
+  imageThumb?: string | null;
+  websiteImage?: string | null;
+  logoImage?: string | null;
+  subCategoryCount?: number;
+  /** Includes the products of its sub-categories. */
+  productCount?: number;
+};
+
 /** A category from the categories/* endpoints. */
 export type ApiWebCategory = {
   categoryId: string;

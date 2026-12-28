@@ -216,6 +216,7 @@ export type UserProfile = {
 export type SignInResult = {
   jwt: string;
   pksoftToken: string;
+  refreshToken?: string;
   user: UserProfile;
 };
 
@@ -276,6 +277,8 @@ export type ShopService = {
     /** New customer: sends the OTP; the account is only created by `verifyOtp`. */
     register(input: { mobile: string; name: string; email?: string }): Promise<OtpSent>;
     verifyOtp(input: { mobile: string; token: string; otp: string }): Promise<SignInResult & { isNewCustomer: boolean }>;
+    /** Ends a session on the server after signing out here. Never throws. */
+    signOut(session: { jwt: string; pksoftToken: string }): Promise<void>;
   };
   cart: {
     fetch(): Promise<Cart>;

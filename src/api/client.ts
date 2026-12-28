@@ -1,11 +1,21 @@
-import { AxiosError, create, isAxiosError, isCancel as isAxiosCancel, type AxiosRequestConfig } from 'axios';
+import { create, isAxiosError, isCancel as isAxiosCancel, type AxiosError, type AxiosRequestConfig } from 'axios';
 import { Platform } from 'react-native';
 
 import { ENDPOINTS } from '@/api/endpoints';
 import { attachApiLogger } from '@/api/logger';
+import { forgetCsrfToken, getCsrfToken, needsRenewal, renewSession, type Renewal } from '@/api/session';
 import { MESSAGE_CODE, type ApiEnvelope } from '@/api/types';
 import { Env } from '@/config/env';
-import { getSession } from '@/lib/session-storage';
+import { getSession, type Session } from '@/lib/session-storage';
+
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** The customer whose tokens the request carries. */
+    sentAs?: string;
+    /** Sent a second time, after its token was refused and renewed. */
+    resent?: boolean;
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /*  errors                                                             */
@@ -26,6 +36,8 @@ export class ApiError extends Error {
   }
 }
 
+const SESSION_EXPIRED = 'Your session has expired. Please sign in again.';
+
 /** A readable message for any error the API layer can throw. */
 export function errorMessage(err: unknown, fallback = 'Something went wrong. Please try again.') {
   if (err instanceof ApiError) return err.message;
@@ -34,7 +46,7 @@ export function errorMessage(err: unknown, fallback = 'Something went wrong. Ple
     if (typeof data?.message === 'string' && data.message) return data.message;
     if (err.response?.status === 401) {
       // signed out there's no session to expire: the server refused the app itself
-      return getSession() ? 'Your session has expired. Please sign in again.' : fallback;
+      return getSession() ? SESSION_EXPIRED : fallback;
     }
     if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT') {
       return 'The server is taking too long to respond. Please try again.';
@@ -56,10 +68,15 @@ export function isCancel(err: unknown) {
 /*  session expiry                                                     */
 /* ------------------------------------------------------------------ */
 
-const expiryListeners = new Set<() => void>();
+type ExpiryListener = (message?: string) => void;
+const expiryListeners = new Set<ExpiryListener>();
+let endedSession: Session | null = null;
 
-/** Called when the backend rejects the signed-in user's token (HTTP 401). */
-export function onSessionExpired(listener: () => void) {
+/**
+ * Called when a session can't go on: the backend refused its token and
+ * wouldn't renew it. `message` is the server's reason, when it's worth showing.
+ */
+export function onSessionExpired(listener: ExpiryListener) {
   expiryListeners.add(listener);
   return () => {
     expiryListeners.delete(listener);
@@ -85,13 +102,9 @@ export const api = create({
   headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
 });
 
-// The CSRF handshake goes through its own instance so it skips the interceptors below.
-const csrfClient = create({ timeout: 10_000, withCredentials: true });
-
 // EXPO_PUBLIC_LOGS=true: print every request and response. Attached first so it
 // sees the final headers (request interceptors run last-added-first).
 attachApiLogger(api);
-attachApiLogger(csrfClient);
 
 /**
  * The backend authorises every request by its `Origin` header and answers 401
@@ -106,38 +119,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-/** Signed-in requests carry the JWT plus the backend's own `X-AUTH` token. */
-api.interceptors.request.use((config) => {
-  const session = getSession();
-  if (session?.jwt) config.headers.set('Authorization', `Bearer ${session.jwt}`);
-  if (session?.pksoftToken) config.headers.set('X-AUTH', session.pksoftToken);
-  return config;
-});
-
-/*
- * Writes carry a CSRF token from `verify-cs`. It's a one-time token ("ott"),
- * so each burst of writes fetches a fresh one; simultaneous writes share a
- * single in-flight fetch instead of each firing their own.
- */
 const WRITE_METHODS = new Set(['post', 'put', 'patch', 'delete']);
-let csrfRequest: Promise<string> | null = null;
-
-function getCsrfToken() {
-  if (!csrfRequest) {
-    csrfRequest = csrfClient
-      .get<{ ott?: string }>(`${Env.apiUrl}/${ENDPOINTS.CUSTOMER.VERIFY_CSRF}`, {
-        headers: Env.apiOrigin && Platform.OS !== 'web' ? { Origin: Env.apiOrigin } : undefined,
-      })
-      .then((res) => res.data?.ott ?? '')
-      .finally(() => {
-        // let a burst of writes reuse the token, then refetch
-        setTimeout(() => {
-          csrfRequest = null;
-        }, 100);
-      });
-  }
-  return csrfRequest;
-}
 
 api.interceptors.request.use(async (config) => {
   if (WRITE_METHODS.has((config.method ?? '').toLowerCase())) {
@@ -147,25 +129,94 @@ api.interceptors.request.use(async (config) => {
     } catch {
       // the backend currently accepts writes without one, so a failed
       // handshake shouldn't take the request down with it
-      csrfRequest = null;
+      forgetCsrfToken();
     }
   }
   return config;
 });
 
+/**
+ * The catalogue and sign-in answer the same whoever is asking, so they never
+ * wait for a renewal: opening the app after a break stays as quick as before.
+ */
+const PUBLIC_PATHS: string[] = [
+  ENDPOINTS.APP.CONFIGURATION,
+  ENDPOINTS.CUSTOMER.CATEGORIES,
+  ENDPOINTS.CUSTOMER.DETAILS,
+  ENDPOINTS.CUSTOMER.CATEGORY_PRODUCTS,
+  ENDPOINTS.CUSTOMER.TAG_PRODUCTS,
+  ENDPOINTS.CUSTOMER.PRODUCT,
+  ENDPOINTS.CUSTOMER.FILTERS,
+  ENDPOINTS.CUSTOMER.BRAND,
+  ...Object.values(ENDPOINTS.MARKETPLACE),
+  ...Object.values(ENDPOINTS.MOBILE_SIGN_IN),
+];
+const isPublic = (url = '') => PUBLIC_PATHS.some((path) => url === path || url.startsWith(`${path}/`));
+
+/**
+ * Signed-in requests carry the JWT plus the backend's own `X-AUTH` token,
+ * renewed first when they're about to run out. Added last so it runs first:
+ * the one-time CSRF token above is then fetched right before it's used.
+ */
+api.interceptors.request.use(async (config) => {
+  const before = getSession();
+  if (before && needsRenewal(before) && !isPublic(config.url)) {
+    const result = await renewSession();
+    if (result.status === 'refused') {
+      endSession(before, result.message);
+      throw new ApiError(SESSION_EXPIRED, 0, 401);
+    }
+  }
+  const session = getSession();
+  config.sentAs = session?.user.code;
+  if (session?.jwt) config.headers.set('Authorization', `Bearer ${session.jwt}`);
+  if (session?.pksoftToken) config.headers.set('X-AUTH', session.pksoftToken);
+  return config;
+});
+
+/** Tells the app to sign out. Requests that fail together report it once. */
+function endSession(session: Session, message?: string) {
+  if (getSession() !== session || endedSession === session) return;
+  endedSession = session;
+  expiryListeners.forEach((listener) => listener(message));
+}
+
+/** A 401 while signed in: renew the tokens and send the request again, once. */
+async function recover(error: AxiosError, session: Session) {
+  const config = error.config!;
+  // sent before signing in, or by a customer who has since signed out
+  if (config.sentAs !== session.user.code) throw error;
+
+  let result: Renewal = { status: 'refused' };
+  const elsewhere = (error.response?.data as Partial<ApiEnvelope<unknown>> | undefined)?.messageCode === MESSAGE_CODE.SIGNED_IN_ELSEWHERE;
+  if (!config.resent && !elsewhere) {
+    // when the tokens have changed since it was sent, another request already renewed them
+    const renewed = config.headers.get('Authorization') !== `Bearer ${session.jwt}`;
+    result = renewed ? { status: 'renewed' } : await renewSession();
+  }
+  if (result.status === 'renewed') return api.request({ ...config, resent: true });
+  if (result.status === 'unavailable') {
+    throw new ApiError('Couldn’t reach the server. Please check your connection and try again.');
+  }
+  endSession(session, result.message);
+  throw error;
+}
+
 api.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
     const status = error.response?.status;
-    if (status === 401 || status === 403) csrfRequest = null;
-    // a 401 while signed in means the token is no longer accepted
-    if (status === 401 && getSession()) expiryListeners.forEach((listener) => listener());
-    // signed out, a 401 means the server doesn't accept our Origin
-    if (status === 401 && !getSession() && __DEV__) {
-      console.warn(
-        `[api] 401 from ${error.config?.url} while signed out: ${Env.apiUrl} doesn't accept the Origin "${Env.apiOrigin}". ` +
-          'Check that EXPO_PUBLIC_API_URL and EXPO_PUBLIC_API_ORIGIN in .env are a matching pair.',
-      );
+    if (status === 401 || status === 403) forgetCsrfToken();
+    if (status === 401 && error.config) {
+      const session = getSession();
+      if (session) return recover(error, session);
+      // signed out, a 401 means the server doesn't accept our Origin
+      if (__DEV__) {
+        console.warn(
+          `[api] 401 from ${error.config.url} while signed out: ${Env.apiUrl} doesn't accept the Origin "${Env.apiOrigin}". ` +
+            'Check that EXPO_PUBLIC_API_URL and EXPO_PUBLIC_API_ORIGIN in .env are a matching pair.',
+        );
+      }
     }
     return Promise.reject(error);
   },

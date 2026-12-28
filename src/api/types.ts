@@ -16,9 +16,12 @@ export const MESSAGE_CODE = {
   SUCCESS: 100,
   NO_RECORD: 101,
   NOT_VERIFIED: 102,
+  ACCOUNT_INACTIVE: 103,
   ALREADY_EXISTS: 108,
   VALIDATION_FAILED: 126,
   ECHOED_BAG: 128,
+  /** With HTTP 401: this session was ended by a sign-in elsewhere. */
+  SIGNED_IN_ELSEWHERE: 154,
 } as const;
 
 /* ------------------------------- catalogue ------------------------------- */
@@ -327,6 +330,8 @@ export const PAYMENT_MODE = { CASH: 1, ONLINE: 2 } as const;
 export type ApiLogin = {
   token: string;
   pksoft_token: string;
+  /** Buys the next set of tokens, once, within 7 days (mobile sign-in only). */
+  refreshToken?: string;
   userModel: { code: string; name: string; userName: string };
 };
 

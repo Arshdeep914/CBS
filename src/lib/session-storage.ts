@@ -19,6 +19,10 @@ export type StoredUser = {
 export type Session = {
   jwt: string;
   pksoftToken: string;
+  /** Buys the next set of tokens; absent for sessions from before the app kept it. */
+  refreshToken?: string;
+  /** When `jwt` runs out, by this phone's clock. */
+  expiresAt?: number;
   user: StoredUser;
 };
 
@@ -43,6 +47,26 @@ const storage = {
       : SecureStore.deleteItemAsync(KEY),
 };
 
+type TokenTimes = { iat?: number; nbf?: number; exp?: number };
+
+function readTimes(jwt: string): TokenTimes {
+  try {
+    return JSON.parse(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as TokenTimes;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * When a token received just now runs out. Counted from now by the token's
+ * length, not taken from its own expiry time: phone clocks are often wrong.
+ */
+function expiryOf(jwt: string) {
+  const { iat, nbf, exp } = readTimes(jwt);
+  const start = iat ?? nbf;
+  return start && exp && exp > start ? Date.now() + (exp - start) * 1000 : undefined;
+}
+
 /**
  * Development only: prints when the sign-in token was issued and when it
  * expires (never the token itself), to tell a short token life on the server
@@ -50,16 +74,14 @@ const storage = {
  */
 function logTokenLife(session: Session | null) {
   if (!__DEV__ || !session) return;
-  try {
-    const payload = session.jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    const { iat, nbf, exp } = JSON.parse(atob(payload)) as { iat?: number; nbf?: number; exp?: number };
-    const start = iat ?? nbf;
-    const time = (seconds?: number) => (seconds ? new Date(seconds * 1000).toLocaleString() : 'unknown');
-    const life = start && exp ? `${((exp - start) / 3600).toFixed(1)} hours` : 'unknown';
-    console.log(`[session] sign-in token: issued ${time(start)}, expires ${time(exp)}, valid for ${life}`);
-  } catch {
-    console.log('[session] the sign-in token has no readable expiry');
-  }
+  const { iat, nbf, exp } = readTimes(session.jwt);
+  const start = iat ?? nbf;
+  const time = (seconds?: number) => (seconds ? new Date(seconds * 1000).toLocaleString() : 'unknown');
+  const life = start && exp ? `${Math.round((exp - start) / 60)} minutes` : 'unknown';
+  console.log(
+    `[session] sign-in token: issued ${time(start)}, expires ${time(exp)}, valid for ${life}, ` +
+      `refresh token: ${session.refreshToken ? 'yes' : 'no'}`,
+  );
 }
 
 /** Reads the saved session once at startup. */
@@ -75,9 +97,35 @@ export async function loadSession() {
 }
 
 export async function saveSession(session: Session) {
-  current = session;
-  await storage.set(JSON.stringify(session));
-  logTokenLife(session);
+  current = { ...session, expiresAt: expiryOf(session.jwt) };
+  logTokenLife(current);
+  await storage.set(JSON.stringify(current));
+}
+
+/** After a refresh: all the tokens change together, the customer stays the same. */
+export async function replaceTokens(tokens: Pick<Session, 'jwt' | 'pksoftToken' | 'refreshToken'>) {
+  if (!current) return;
+  try {
+    await saveSession({ ...current, ...tokens });
+  } catch {
+    // still good for as long as the app stays open
+  }
+}
+
+/**
+ * Website only: takes over newer tokens another tab has saved. True when there
+ * were some.
+ */
+export async function syncSessionFromStorage() {
+  try {
+    const raw = await storage.get();
+    const saved = raw ? (JSON.parse(raw) as Session) : null;
+    if (!saved || !current || saved.user.code !== current.user.code || saved.jwt === current.jwt) return false;
+    current = saved;
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function clearSession() {

@@ -35,7 +35,7 @@ function redact(value: unknown, depth = 0): unknown {
   if (Array.isArray(value)) return value.map((item) => redact(item, depth + 1));
   return Object.fromEntries(
     Object.entries(value as Record<string, unknown>).map(([key, v]) => {
-      if (/password|secret/i.test(key)) return [key, '••••••'];
+      if (/password|secret|refresh/i.test(key)) return [key, '••••••'];
       if (/token|jwt/i.test(key) && typeof v === 'string' && v) return [key, shorten(v)];
       return [key, redact(v, depth + 1)];
     }),

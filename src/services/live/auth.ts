@@ -1,4 +1,5 @@
 import { ApiError, requestEnvelope } from '@/api/client';
+import { endServerSession } from '@/api/session';
 import { ENDPOINTS } from '@/api/endpoints';
 import { MESSAGE_CODE, MOBILE_SIGN_IN_CODE, type ApiEnvelope, type ApiMobileSession, type ApiOtpSent } from '@/api/types';
 import { postingDate } from '@/api/timestamp';
@@ -68,6 +69,7 @@ export const liveAuth: ShopService['auth'] = {
     return {
       jwt: data.token,
       pksoftToken: data.pksoft_token ?? '',
+      refreshToken: data.refreshToken || undefined,
       isNewCustomer: !!data.isNewCustomer,
       user: {
         code: data.userModel.code,
@@ -77,4 +79,6 @@ export const liveAuth: ShopService['auth'] = {
       },
     };
   },
+
+  signOut: endServerSession,
 };

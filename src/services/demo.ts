@@ -354,6 +354,7 @@ export const demoShop: ShopService = {
         user: { code: 'demo-user', name: 'Demo Shopper', email: '', mobile },
       };
     },
+    async signOut() {},
   },
 
   cart: {

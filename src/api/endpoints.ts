@@ -27,6 +27,13 @@ export const ENDPOINTS = {
     /** Checks the OTP, creates the account if new, and returns the session (as Customer/auth). */
     VERIFY_OTP: 'api/pk/MarketplaceCustomerMobileSignIn/VerifyOtp',
   },
+  /** The signed-in session. Both need X-AUTH; see api/session.ts. */
+  AUTH: {
+    /** Exchanges the refresh token for a new set of tokens. Works once per refresh token. */
+    REFRESH_TOKEN: 'api/Auth/refresh-token',
+    /** Ends this device's session and deletes its refresh token. */
+    LOGOUT: 'api/Auth/logout',
+  },
   MARKETPLACE: {
     /**
      * The store's brands (POST, no sign-in): `{ pageNo, pageSize, onlyWithProducts }`

@@ -4,7 +4,8 @@ import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { onSessionExpired } from '@/api/client';
 import { toast } from '@/components/ui/toast';
 import { pushActions } from '@/lib/push-token';
-import { clearSession, loadSession, saveSession } from '@/lib/session-storage';
+import { clearSession, getSession, loadSession, saveSession } from '@/lib/session-storage';
+import { shop } from '@/services';
 import type { SignInResult, UserProfile } from '@/services/types';
 import { addressActions } from '@/store/addresses';
 import { cartActions } from '@/store/cart';
@@ -62,7 +63,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  async function signOut() {
+  /** Forgets the customer on this phone. */
+  async function clearAccount() {
     // while the session (JWT) is still valid: stop notifications to this phone
     await pushActions.unregister();
     await clearSession();
@@ -75,18 +77,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setStatus('signed-out');
   }
 
-  // the backend rejected our token mid-session
+  async function signOut() {
+    const session = getSession();
+    await clearAccount();
+    // in the background: signing out shouldn't wait for the network
+    if (session) void shop.auth.signOut(session);
+  }
+
+  // the backend refused our token and wouldn't renew it
   useEffect(
     () =>
-      onSessionExpired(() => {
-        toast.show('Your session has expired. Please sign in again.', 'error');
-        void signOut();
+      onSessionExpired((message) => {
+        toast.show(message || 'Your session has expired. Please sign in again.', 'error');
+        void clearAccount();
       }),
     [],
   );
 
   async function signIn(result: SignInResult) {
-    await saveSession({ jwt: result.jwt, pksoftToken: result.pksoftToken, user: result.user });
+    await saveSession({ jwt: result.jwt, pksoftToken: result.pksoftToken, refreshToken: result.refreshToken, user: result.user });
     setUser(result.user);
     setStatus('signed-in');
     loadAccountData({ freshSignIn: true });

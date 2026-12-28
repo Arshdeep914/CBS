@@ -78,3 +78,26 @@ export function plural(count: number, singular: string, pluralForm = `${singular
 export function formatCount(value: number) {
   return value >= 1000 ? `${trim(value / 1000)}k` : value.toString();
 }
+
+/** Where a marketplace title stops naming the product and starts listing features. */
+const TITLE_BREAK = /\s*\|\s*|,\s*|\s+[-\u2013\u2014\uFFFD]\s+|\s*\(/g;
+/** A size or count: "3 Litre", "24cm", "400 ml", "20 Pcs". */
+const TITLE_SIZE = /\b\d+(?:\.\d+)?\s?-?(?:litres?|liters?|ltr|l|ml|cm|mm|kg|gm?|pcs|pieces?)\b/i;
+
+/**
+ * A long marketplace title cut down for compact lists: what the product is,
+ * and its size, which is often all that tells two apart.
+ * "Prestige 3 Litre TRIPLY Svachh Outer Lid Pressure Cooker | Deep Lid for…"
+ * → name "Prestige 3 Litre TRIPLY Svachh Outer Lid Pressure Cooker", size "3 Litre".
+ */
+export function shortProductTitle(title: string): { name: string; size: string | null } {
+  const full = title.replace(/^Amazon Brand\s*-\s*/i, '').trim();
+  const size = full.match(TITLE_SIZE)?.[0] ?? null;
+  for (const match of full.matchAll(TITLE_BREAK)) {
+    const name = full.slice(0, match.index).trim();
+    // too early: only the brand so far ("ASIAN Plastowares - Airtight…"), or mid-phrase ("Pack of (6)")
+    if (name.length < 24 || /\b(?:of|for|with|and)$/i.test(name)) continue;
+    return { name, size };
+  }
+  return { name: full, size };
+}

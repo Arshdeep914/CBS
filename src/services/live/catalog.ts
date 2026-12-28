@@ -260,10 +260,15 @@ const brandLookups = new Map<string, Promise<Brand | null>>();
 const BRAND_PAGE_SIZE = 100;
 
 /** One page of the brands that have products to show, A–Z (the server sorts them). */
-async function requestBrandPage(page: number, searchText = '', signal?: AbortSignal): Promise<BrandPage> {
+async function requestBrandPage(
+  page: number,
+  searchText = '',
+  signal?: AbortSignal,
+  pageSize = BRAND_PAGE_SIZE,
+): Promise<BrandPage> {
   const data = await post<ApiMarketplaceBrandPage>(
     ENDPOINTS.MARKETPLACE.BRANDS,
-    { pageNo: page, pageSize: BRAND_PAGE_SIZE, searchText, onlyWithProducts: true },
+    { pageNo: page, pageSize, searchText, onlyWithProducts: true },
     { signal },
     // an empty store or a page past the end may answer "no records" rather than an empty list
     { accept: [101, 102] },
@@ -321,8 +326,10 @@ function loadFilters(fresh = false) {
 const ROOT_PAGE_SIZE = 30;
 /** Sub-category page size, for the category page's rail. */
 const CHILD_PAGE_SIZE = 50;
-/** Categories shown for a search. */
-const CATEGORY_MATCHES = 5;
+/** Categories, and brands, shown for a search. */
+const SEARCH_MATCHES = 5;
+/** Products suggested while typing. */
+const PRODUCT_SUGGESTIONS = 8;
 /** Sub-categories previewed under each item (images for image-less groups, third-level chips). */
 const CHILD_PREVIEW = 20;
 /** Pages are kept this long; the server clears its own cache when categories change. */
@@ -402,6 +409,36 @@ async function fetchCategoryPage(parentId: string | null, page: number, fresh: b
   if (signal?.aborted) throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
   if (nextCursor) chain[page] = nextCursor;
   return result;
+}
+
+/** Pictures found for categories that have none of their own, by category id. */
+const borrowedImages = new Map<string, string>();
+
+/**
+ * A stand-in picture for a category without one: its first sub-category's, as
+ * the category tree does, or else its first product's. Gives up quickly, as
+ * the search screen is waiting.
+ */
+async function borrowImage(category: CategoryMatch): Promise<string | null> {
+  const known = borrowedImages.get(category.code);
+  if (known) return known;
+  const find = async () => {
+    if (category.childCount) {
+      const { items } = await fetchCategoryPage(category.code, 1, false);
+      const image = items.find((c) => c.image)?.image;
+      if (image) return image;
+    }
+    const products = await liveCatalog.categoryProducts(category.name, 1, []);
+    return products.find((p) => p.image)?.image ?? null;
+  };
+  // a late answer is still kept, for the next search
+  const search = find()
+    .then((image) => {
+      if (image) borrowedImages.set(category.code, image);
+      return image;
+    })
+    .catch(() => null);
+  return Promise.race([search, new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500))]);
 }
 
 /** Where each category sits (its ancestors), kept like the pages above. */
@@ -569,12 +606,12 @@ export const liveCatalog: ShopService['catalog'] = {
       const data = await post<{ items?: ApiMarketplaceCategory[] | null } | null>(
         ENDPOINTS.MARKETPLACE.CATEGORIES,
         // empty categories are left out: they'd open a page with nothing on it
-        { pageNo: 1, pageSize: CATEGORY_MATCHES, searchText, onlyWithProducts: true },
+        { pageNo: 1, pageSize: SEARCH_MATCHES, searchText, onlyWithProducts: true },
         // product suggestions wait for this, so don't hold them up for long
         { signal, timeout: 5000 },
         { accept: [101, 102] },
       );
-      return (data?.items ?? [])
+      const matches = (data?.items ?? [])
         .filter((c) => c?.ref && c.name?.trim())
         .map(
           (c): CategoryMatch => ({
@@ -586,31 +623,33 @@ export const liveCatalog: ShopService['catalog'] = {
             productCount: Number(c.productCount) || 0,
           }),
         );
+      return await Promise.all(matches.map(async (c) => (c.image ? c : { ...c, image: await borrowImage(c) })));
     } catch {
       return [];
     }
   },
 
-  /** Never throws — typeahead failures should be silent. */
+  /** Never throws, like searchCategories. */
+  async searchBrands(query, signal) {
+    const searchText = query.trim();
+    if (!searchText) return [];
+    try {
+      return (await requestBrandPage(1, searchText, signal, SEARCH_MATCHES)).items;
+    } catch {
+      return [];
+    }
+  },
+
+  /**
+   * Never throws — typeahead failures should be silent. Uses the full search:
+   * the backend's own suggestion call (`Customer/search/{text}`) sends names
+   * only, no picture or price, and is slower (about 2.5 s against 1 s, Dec 2026).
+   */
   async suggestions(query, signal) {
     const trimmed = query.trim();
     if (!trimmed) return [];
     try {
-      const data = await get<Record<string, unknown>[]>(
-        `${ENDPOINTS.CUSTOMER.SEARCH}/${encodeURIComponent(trimmed)}`,
-        { signal },
-        { accept: [101] },
-      );
-      return (Array.isArray(data) ? data : [])
-        .map((item) => ({
-          id: String(item.code ?? item.mappingCode ?? '').trim(),
-          // suggestions arrive as "SKU - Name"; the SKU is noise to a shopper
-          name: String(item.productName ?? item.product ?? '')
-            .trim()
-            .replace(/^[A-Za-z0-9]{4,}\s+-\s+/, ''),
-        }))
-        .filter((s) => s.id && s.name)
-        .slice(0, 8);
+      return (await liveCatalog.search(trimmed, 1, signal)).slice(0, PRODUCT_SUGGESTIONS);
     } catch {
       return [];
     }

@@ -56,7 +56,6 @@ export const ENDPOINTS = {
     TAG_PRODUCTS: 'api/pk/Customer/loadTagWiseProducts',
     PRODUCT: 'api/pk/Customer/product',
     FILTERS: 'api/pk/Customer/filters',
-    SEARCH: 'api/pk/Customer/search',
     BRAND: 'api/pk/Customer/brand',
 
     BAG: 'api/pk/Customer/Bag',

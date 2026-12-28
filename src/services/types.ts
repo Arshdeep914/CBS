@@ -263,7 +263,10 @@ export type ShopService = {
     search(query: string, page: number, signal?: AbortSignal): Promise<ProductSummary[]>;
     /** The best few categories (any level, with products) whose name contains `query`. Never throws. */
     searchCategories(query: string, signal?: AbortSignal): Promise<CategoryMatch[]>;
-    suggestions(query: string, signal?: AbortSignal): Promise<{ id: string; name: string }[]>;
+    /** The best few brands (with products) whose name contains `query`. Never throws. */
+    searchBrands(query: string, signal?: AbortSignal): Promise<Brand[]>;
+    /** The first few products for `query`, as it's typed. Never throws. */
+    suggestions(query: string, signal?: AbortSignal): Promise<ProductSummary[]>;
     product(id: string, signal?: AbortSignal): Promise<ProductDetail>;
   };
   /** Sign in / sign up with a mobile number and a WhatsApp OTP. Refusals throw ApiError. */

@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -24,9 +24,9 @@ import { useTheme } from '@/hooks/use-theme';
 import { useLayout } from '@/lib/layout';
 import { categoryHref, openCategory, prefetchCategory } from '@/lib/category-nav';
 import { applyLocalFilters, EMPTY_FILTERS, type Filters } from '@/lib/filters';
-import { plural } from '@/lib/format';
+import { formatINR, plural, shortProductTitle } from '@/lib/format';
 import { shop } from '@/services';
-import type { CategoryMatch } from '@/services/types';
+import type { Brand, CategoryMatch, ProductSummary } from '@/services/types';
 import { useCartCount } from '@/store/cart';
 
 // Kept for the session so recent searches survive leaving the screen.
@@ -100,12 +100,16 @@ function SearchView({ initialQuery }: { initialQuery: string }) {
   );
   // one lookup serves both the suggestions and the results: pressing search
   // after typing keeps the same term, so it isn't asked for again
-  const categoryTerm = typing ? debounced : submitted.trim();
-  const categories = useAsync(
-    (signal) => (categoryTerm.length > 1 ? shop.catalog.searchCategories(categoryTerm, signal) : Promise.resolve([])),
-    [categoryTerm],
-  );
-  const suggesting = (suggestions.loading || categories.loading) && debounced.length > 1;
+  const term = typing ? debounced : submitted.trim();
+  const matches = useAsync(async (signal): Promise<Matches> => {
+    if (term.length < 2) return NO_MATCHES;
+    const [categories, brands] = await Promise.all([
+      shop.catalog.searchCategories(term, signal),
+      shop.catalog.searchBrands(term, signal),
+    ]);
+    return { categories, brands };
+  }, [term]);
+  const suggesting = (suggestions.loading || matches.loading) && debounced.length > 1;
 
   function run(term: string) {
     const clean = term.trim();
@@ -161,15 +165,15 @@ function SearchView({ initialQuery }: { initialQuery: string }) {
       {typing ? (
         <Suggestions
           query={query.trim()}
-          categories={categories.data ?? []}
-          // they sit below the categories, so they wait for them: rows mustn't
-          // move just as a finger comes down on one
-          items={categories.loading ? [] : (suggestions.data ?? [])}
+          matches={matches.data ?? NO_MATCHES}
+          // they sit below the categories and brands, so they wait for them:
+          // rows mustn't move just as a finger comes down on one
+          items={matches.loading ? [] : (suggestions.data ?? [])}
           loading={suggesting}
           onSearch={() => run(query)}
         />
       ) : submitted ? (
-        <Results query={submitted} categories={categories.data ?? []} grid={isDesktop} bottomPadding={itemCount > 0 ? CART_BAR_SPACE + Spacing.three : Spacing.five} />
+        <Results query={submitted} matches={matches.data ?? NO_MATCHES} grid={isDesktop} bottomPadding={itemCount > 0 ? CART_BAR_SPACE + Spacing.three : Spacing.five} />
       ) : (
         <Discover
           recent={recent}
@@ -185,6 +189,16 @@ function SearchView({ initialQuery }: { initialQuery: string }) {
   );
 }
 
+/** Categories and brands whose name contains the search text. */
+type Matches = { categories: CategoryMatch[]; brands: Brand[] };
+const NO_MATCHES: Matches = { categories: [], brands: [] };
+/** Of each, while typing: with the keyboard up there's room for only a few rows. */
+const TYPING_MATCHES = 3;
+
+function openBrand(brand: Brand) {
+  router.push({ pathname: '/brand/[name]', params: { name: brand.name } });
+}
+
 function useDebounced<T>(value: T, ms: number) {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
@@ -194,22 +208,21 @@ function useDebounced<T>(value: T, ms: number) {
   return debounced;
 }
 
-function Suggestions({
-  query,
-  categories,
-  items,
-  loading,
-  onSearch,
-}: {
+type SuggestionsProps = {
   query: string;
-  categories: CategoryMatch[];
-  items: { id: string; name: string }[];
+  matches: Matches;
+  items: ProductSummary[];
   loading: boolean;
   onSearch: () => void;
-}) {
+};
+
+function Suggestions({ query, matches, items, loading, onSearch }: SuggestionsProps) {
   const theme = useTheme();
+  const categories = matches.categories.slice(0, TYPING_MATCHES);
+  const brands = matches.brands.slice(0, TYPING_MATCHES);
+  const nothing = categories.length + brands.length + items.length === 0;
   return (
-    <ScrollView keyboardShouldPersistTaps="handled">
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.suggestions}>
       <Pressable onPress={onSearch} style={[styles.suggestion, { borderBottomColor: theme.border }]}>
         <Icon name={Icons.search} color={theme.primary} size={16} />
         <AppText variant="bodyStrong" style={styles.flex}>
@@ -218,46 +231,40 @@ function Suggestions({
         <Icon name={Icons.chevronRight} color={theme.textMuted} size={12} />
       </Pressable>
       {categories.map((category) => (
-        <Pressable
-          key={category.code}
-          accessibilityRole="button"
-          accessibilityLabel={`${category.name}, category, ${plural(category.productCount, 'product')}`}
+        <SuggestionRow
+          key={`category-${category.code}`}
+          picture={<RemoteImage uri={category.image} width={PICTURE} radius={PICTURE / 2} bordered />}
+          title={category.name}
+          detail={`Category · ${plural(category.productCount, 'product')}`}
           onPressIn={() => prefetchCategory(category)}
           onPress={() => openCategory(category, { parentId: category.parentId })}
-          style={({ pressed }) => [
-            styles.suggestion,
-            styles.categoryRow,
-            { borderBottomColor: theme.border },
-            pressed && { backgroundColor: theme.surfaceMuted },
-          ]}>
-          <RemoteImage uri={category.image} width={40} radius={20} bordered />
-          <View style={styles.flex}>
-            <AppText variant="bodyStrong" numberOfLines={1}>
-              {category.name}
-            </AppText>
-            <AppText variant="caption" color="textMuted" numberOfLines={1}>
-              Category · {plural(category.productCount, 'product')}
-            </AppText>
-          </View>
-          <Icon name={Icons.chevronRight} color={theme.textMuted} size={12} />
-        </Pressable>
+        />
       ))}
-      {items.map((item) => (
-        <Pressable
-          key={item.id}
-          onPress={() => router.push({ pathname: '/product/[id]', params: { id: item.id } })}
-          style={({ pressed }) => [
-            styles.suggestion,
-            { borderBottomColor: theme.border },
-            pressed && { backgroundColor: theme.surfaceMuted },
-          ]}>
-          <Icon name={Icons.box} color={theme.textMuted} size={16} />
-          <AppText numberOfLines={2} style={styles.flex}>
-            {item.name}
-          </AppText>
-        </Pressable>
+      {brands.map((brand) => (
+        <SuggestionRow
+          key={`brand-${brand.name}`}
+          picture={<BrandPicture brand={brand} size={PICTURE} />}
+          title={brand.name}
+          detail={brand.productCount ? `Brand · ${plural(brand.productCount, 'product')}` : 'Brand'}
+          onPress={() => openBrand(brand)}
+        />
       ))}
-      {!loading && items.length === 0 && categories.length === 0 && query.length > 1 && (
+      {items.map((item) => {
+        const { name, size } = shortProductTitle(item.name);
+        const price = item.isOutOfStock ? 'Out of stock' : formatINR(item.price);
+        return (
+          <SuggestionRow
+            key={item.id}
+            picture={<RemoteImage uri={item.image} width={PICTURE} radius={Radius.sm} bordered dimmed={item.isOutOfStock} />}
+            title={name}
+            // screen readers get the whole name
+            label={item.name}
+            detail={size ? `${price} · ${size}` : price}
+            onPress={() => router.push({ pathname: '/product/[id]', params: { id: item.id } })}
+          />
+        );
+      })}
+      {!loading && nothing && query.length > 1 && (
         <AppText variant="caption" color="textMuted" style={styles.hint}>
           No quick matches — press search to look through everything.
         </AppText>
@@ -266,10 +273,58 @@ function Suggestions({
   );
 }
 
-/** Matching categories above the search results, in one scrolling row. */
-function CategoryMatches({ categories }: { categories: CategoryMatch[] }) {
+/** Every suggestion's picture is this size, so the names line up. */
+const PICTURE = 44;
+
+type SuggestionRowProps = {
+  picture: ReactNode;
+  title: string;
+  detail: string;
+  label?: string;
+  onPress: () => void;
+  onPressIn?: () => void;
+};
+
+function SuggestionRow({ picture, title, detail, label = title, onPress, onPressIn }: SuggestionRowProps) {
   const theme = useTheme();
-  if (categories.length === 0) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${detail}`}
+      onPress={onPress}
+      onPressIn={onPressIn}
+      style={({ pressed }) => [
+        styles.match,
+        { borderBottomColor: theme.border },
+        pressed && { backgroundColor: theme.surfaceMuted },
+      ]}>
+      {picture}
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong" numberOfLines={1}>
+          {title}
+        </AppText>
+        <AppText variant="caption" color="textMuted" numberOfLines={1}>
+          {detail}
+        </AppText>
+      </View>
+      <Icon name={Icons.chevronRight} color={theme.textMuted} size={12} />
+    </Pressable>
+  );
+}
+
+/** A brand's logo in a circle, or its initials when it has none. */
+function BrandPicture({ brand, size }: { brand: Brand; size: number }) {
+  const logo = brand.thumb ?? brand.image;
+  return logo ? (
+    <RemoteImage uri={logo} width={size} radius={size / 2} bordered />
+  ) : (
+    <BrandMark name={brand.name} size={size} />
+  );
+}
+
+/** Matching categories, then brands, above the search results in one scrolling row. */
+function MatchPills({ matches: { categories, brands } }: { matches: Matches }) {
+  if (categories.length + brands.length === 0) return null;
   return (
     <ScrollView
       horizontal
@@ -278,33 +333,55 @@ function CategoryMatches({ categories }: { categories: CategoryMatch[] }) {
       style={styles.matches}
       contentContainerStyle={styles.hRow}>
       {categories.map((category) => (
-        <Pressable
-          key={category.code}
-          accessibilityRole="button"
-          accessibilityLabel={`${category.name}, category, ${plural(category.productCount, 'product')}`}
+        <MatchPill
+          key={`category-${category.code}`}
+          picture={<RemoteImage uri={category.image} width={32} radius={16} />}
+          title={category.name}
+          detail={plural(category.productCount, 'product')}
           onPressIn={() => prefetchCategory(category)}
           onPress={() => openCategory(category, { parentId: category.parentId })}
-          style={({ pressed }) => [
-            styles.brandPill,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-            pressed && { backgroundColor: theme.surfaceMuted },
-          ]}>
-          <RemoteImage uri={category.image} width={32} radius={16} />
-          <View>
-            <AppText variant="captionStrong">{category.name}</AppText>
-            <AppText variant="micro" color="textMuted">
-              {plural(category.productCount, 'product')}
-            </AppText>
-          </View>
-        </Pressable>
+        />
+      ))}
+      {brands.map((brand) => (
+        <MatchPill
+          key={`brand-${brand.name}`}
+          picture={<BrandPicture brand={brand} size={32} />}
+          title={brand.name}
+          detail={brand.productCount ? `Brand · ${plural(brand.productCount, 'product')}` : 'Brand'}
+          onPress={() => openBrand(brand)}
+        />
       ))}
     </ScrollView>
   );
 }
 
-type ResultsProps = { query: string; categories: CategoryMatch[]; bottomPadding: number; grid: boolean };
+function MatchPill({ picture, title, detail, onPress, onPressIn }: SuggestionRowProps) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${detail}`}
+      onPress={onPress}
+      onPressIn={onPressIn}
+      style={({ pressed }) => [
+        styles.brandPill,
+        { backgroundColor: theme.surface, borderColor: theme.border },
+        pressed && { backgroundColor: theme.surfaceMuted },
+      ]}>
+      {picture}
+      <View>
+        <AppText variant="captionStrong">{title}</AppText>
+        <AppText variant="micro" color="textMuted">
+          {detail}
+        </AppText>
+      </View>
+    </Pressable>
+  );
+}
 
-function Results({ query, categories, bottomPadding, grid }: ResultsProps) {
+type ResultsProps = { query: string; matches: Matches; bottomPadding: number; grid: boolean };
+
+function Results({ query, matches, bottomPadding, grid }: ResultsProps) {
   const theme = useTheme();
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const list = useInfiniteList((page, signal) => shop.catalog.search(query, page, signal), query);
@@ -318,9 +395,9 @@ function Results({ query, categories, bottomPadding, grid }: ResultsProps) {
         products={visible}
         loadedCount={list.items.length}
         intro={
-          categories.length > 0 ? (
+          matches.categories.length + matches.brands.length > 0 ? (
             <View style={styles.matchesIntro}>
-              <CategoryMatches categories={categories} />
+              <MatchPills matches={matches} />
             </View>
           ) : undefined
         }
@@ -364,7 +441,7 @@ function Results({ query, categories, bottomPadding, grid }: ResultsProps) {
       ListHeaderComponent={
         <View>
           <FilterBar filters={filters} onChange={setFilters} groups={[]} showPrice={false} />
-          <CategoryMatches categories={categories} />
+          <MatchPills matches={matches} />
           <View style={styles.resultsHeading}>
             <AppText variant="subheading">Results for “{query}”</AppText>
             {!list.loading && (
@@ -515,8 +592,17 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three - 2,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  categoryRow: {
+  suggestions: {
+    // the last rows can be scrolled clear of the cart bar
+    paddingBottom: CART_BAR_SPACE,
+  },
+  match: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three - 4,
+    paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   matches: {
     flexGrow: 0,

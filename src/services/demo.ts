@@ -280,6 +280,16 @@ export const demoShop: ShopService = {
         .slice(0, 5);
     },
 
+    async searchBrands(query) {
+      await wait(150);
+      const q = query.trim().toLowerCase();
+      if (!q) return [];
+      return demoBrands
+        .filter((b) => b.name.toLowerCase().includes(q))
+        .slice(0, 5)
+        .map((b) => ({ name: b.name, productCount: demoProducts.filter((p) => p.brandId === b.id).length }));
+    },
+
     async suggestions(query) {
       await wait(150);
       const q = query.trim().toLowerCase();
@@ -287,7 +297,7 @@ export const demoShop: ShopService = {
       return demoProducts
         .filter((p) => p.name.toLowerCase().includes(q))
         .slice(0, 8)
-        .map((p) => ({ id: p.id, name: p.name }));
+        .map(summary);
     },
 
     async product(id) {

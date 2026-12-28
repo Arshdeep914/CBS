@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useRef } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
@@ -10,7 +11,7 @@ import { TileGridSkeleton } from '@/components/product/skeletons';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { Icons } from '@/components/ui/icon';
-import { ScreenHeader } from '@/components/ui/screen-header';
+import { HeaderButton, ScreenHeader } from '@/components/ui/screen-header';
 import { Spacing } from '@/constants/theme';
 import { useAsync } from '@/hooks/use-async';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
@@ -38,16 +39,17 @@ export default function BrandsScreen() {
   const tileWidth = circleTileWidth(contentWidth, columns);
   const total = first.data?.totalCount ?? (brands.hasMore ? null : brands.items.length);
   const count = total != null && !brands.loading ? plural(total, 'brand') : undefined;
+  const searchButton = <HeaderButton icon={Icons.search} label="Search" onPress={() => router.push('/search')} />;
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
       {isDesktop ? (
         // the website has its own top bar, so just the page title here
-        <ScreenHeader title="All brands" subtitle={count} updating={brands.updating} />
+        <ScreenHeader title="All brands" subtitle={count} updating={brands.updating} right={searchButton} />
       ) : (
         <View style={{ backgroundColor: theme.background }}>
           <AppHeader safeTop updating={brands.updating} />
-          <PageTitle title="All brands" subtitle={count} />
+          <PageTitle title="All brands" subtitle={count} right={searchButton} />
         </View>
       )}
       {/* a virtualised list: only the rows near the screen are drawn, however many brands there are */}
